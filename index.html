@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>ABYSSAL DRIFT II: ELDEN KRILL — v2.3.1</title>
+<style>
+  :root {
+    --gold: #c8a45c;
+    --gold-hi: #f2cc73;
+    --bg: #030712;
+    --panel: rgba(7, 11, 20, 0.97);
+    --cyan: #38bdf8;
+    --crimson: #e11d48;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: #000; color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #shell {
+    position: relative; width: 100%; height: 100dvh; max-width: 460px;
+    background: var(--bg); overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,0,0,0.95), 0 0 1px rgba(200,164,92,0.45);
+  }
+  #game-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; z-index: 1;
+    image-rendering: pixelated;
+  }
+  #counter-flash {
+    position: absolute; inset: 0; pointer-events: none; z-index: 12;
+    box-shadow: inset 0 0 60px rgba(56,189,248,0.95), inset 0 0 24px rgba(242,204,115,0.9);
+    opacity: 0; transition: opacity 0.25s ease-out;
+  }
+  #counter-flash.on { opacity: 1; transition: opacity 0.03s; }
+
+  button { touch-action: manipulation; cursor: pointer; font-family: inherit; }
+
+  /* HUD */
+  #hud {
+    position: absolute; top: 8px; left: 8px; right: 8px; z-index: 20;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+    pointer-events: none;
+  }
+  .bars {
+    width: 50%; background: rgba(5,9,18,0.84); border: 1px solid rgba(200,164,92,0.5);
+    border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .bars-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 9px; font-weight: 700; color: var(--gold-hi);
+  }
+  .badge {
+    display: none; padding: 1px 4px; border-radius: 3px; font-size: 8px; font-weight: 800;
+    background: linear-gradient(90deg,#92400e,#fde047); color: #1c1104;
+  }
+  .badge.show { display: inline-block; }
+  .bar-row { display: flex; align-items: center; gap: 4px; font-size: 8px; }
+  .bar-row span { width: 14px; color: #cbd5e1; }
+  .bar-bg {
+    flex: 1; height: 7px; background: #0a101d; border: 1px solid rgba(200,164,92,0.45);
+    border-radius: 2px; overflow: hidden;
+  }
+  .bar-fill { height: 100%; width: 100%; transition: width 0.07s linear; }
+  #hp-fill { background: linear-gradient(90deg,#991b1b,#ef4444); }
+  #fp-fill { background: linear-gradient(90deg,#1d4ed8,#38bdf8); }
+  #st-fill { background: linear-gradient(90deg,#15803d,#4ade80); }
+  #st-fill.exhausted { background: linear-gradient(90deg,#7f1d1d,#f97316); }
+
+  .hud-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .pills { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill {
+    background: rgba(5,9,18,0.86); border: 1px solid rgba(200,164,92,0.45);
+    border-radius: 5px; padding: 2px 5px; font-size: 9px; font-weight: 700; white-space: nowrap;
+  }
+  .icon-row { display: flex; gap: 4px; pointer-events: auto; }
+  .ibtn {
+    width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--gold);
+    background: rgba(10,16,28,0.92); color: var(--gold-hi); font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ibtn.muted { opacity: 0.42; }
+  .ibtn:active { transform: scale(0.9); }
+
+  /* Mini-Map */
+  #minimap {
+    position: absolute; right: 5px; top: 118px; bottom: 186px; width: 13px; z-index: 15;
+    border-radius: 7px; background: rgba(4,8,16,0.75); border: 1px solid rgba(200,164,92,0.42);
+    pointer-events: none;
+  }
+  .mm-band { position: absolute; left: 1px; right: 1px; opacity: 0.42; }
+  .mm-0 { top: 0%; height: 20%; background: #38bdf8; border-radius: 5px 5px 0 0; }
+  .mm-1 { top: 20%; height: 20%; background: #818cf8; }
+  .mm-2 { top: 40%; height: 20%; background: #f97316; }
+  .mm-3 { top: 60%; height: 20%; background: #e8c872; }
+  .mm-4 { top: 80%; height: 20%; background: #e11d48; border-radius: 0 0 5px 5px; }
+  .mm-dot { position: absolute; left: 50%; transform: translate(-50%,-50%); font-size: 8px; line-height: 1; }
+  .mm-vent { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-hi); }
+  .mm-blood { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; border: 1px solid var(--gold-hi); }
+  .mm-rift { width: 7px; height: 7px; background: #e11d48; border: 1px solid #fda4af; transform: translate(-50%,-50%) rotate(45deg); }
+  #mm-player {
+    position: absolute; left: -3px; width: 17px; height: 4px; border-radius: 2px;
+    background: #fef08a; box-shadow: 0 0 8px var(--gold-hi); transform: translateY(-50%);
+  }
+
+  /* Boss Bar */
+  #boss-hud {
+    position: absolute; top: 80px; left: 12px; right: 24px; z-index: 19;
+    display: none; flex-direction: column; align-items: center; gap: 3px; pointer-events: none;
+  }
+  #boss-hud.on { display: flex; }
+  #boss-name {
+    font-family: Georgia, serif; font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
+    color: #fef3c7; text-shadow: 0 2px 8px #000;
+  }
+  .boss-bar {
+    width: 100%; height: 10px; background: #090d16; border: 1.5px solid var(--gold);
+    border-radius: 3px; overflow: hidden;
+  }
+  #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#7f1d1d,#dc2626,#f43f5e); }
+  .poise-bar { width: 60%; height: 4px; background: #0a101d; border: 1px solid rgba(242,204,115,0.45); border-radius: 2px; overflow: hidden; }
+  #boss-poise-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#d97706,#fef08a); }
+
+  /* Toast & Banner */
+  #toast {
+    position: absolute; top: 82px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    z-index: 70; pointer-events: none; opacity: 0; transition: all 0.2s;
+    background: rgba(14,10,4,0.96); border: 1.5px solid var(--gold-hi);
+    color: var(--gold-hi); border-radius: 999px; padding: 6px 13px;
+    font-size: 9.5px; font-weight: 700; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  #banner {
+    position: absolute; top: 34%; left: 0; right: 0; transform: translateY(-50%);
+    z-index: 28; pointer-events: none; text-align: center; padding: 14px 10px;
+    background: linear-gradient(90deg,transparent,rgba(2,5,12,0.92) 20%,rgba(2,5,12,0.92) 80%,transparent);
+    border-top: 1px solid rgba(200,164,92,0.5); border-bottom: 1px solid rgba(200,164,92,0.5);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  #banner.show { opacity: 1; }
+  #banner-t { font-family: Georgia, serif; font-size: 20px; font-weight: 800; letter-spacing: 0.12em; margin: 0; }
+  #banner-s { font-size: 9.5px; color: #cbd5e1; margin-top: 4px; letter-spacing: 0.06em; }
+
+  /* Context Pills */
+  #ctx-stack {
+    position: absolute; bottom: 184px; left: 50%; transform: translateX(-50%);
+    z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none;
+  }
+  .ctx-pill {
+    pointer-events: auto; display: none; border-radius: 999px; padding: 9px 16px;
+    font-size: 10.5px; font-weight: 800; white-space: nowrap;
+    background: rgba(18,13,5,0.96); border: 2px solid var(--gold-hi); color: var(--gold-hi);
+    box-shadow: 0 0 18px rgba(242,204,115,0.45);
+  }
+  .ctx-pill.show { display: block; }
+  .ctx-pill.npc { border-color: #fb923c; color: #fed7aa; }
+  .ctx-pill.rift { border-color: #e11d48; color: #fda4af; }
+  .ctx-pill.blood { border-color: #ef4444; color: #fecaca; }
+
+  /* Shrine Banner */
+  #shrine-box {
+    position: absolute; top: 82px; left: 10px; right: 24px; z-index: 26; display: none;
+    flex-direction: column; gap: 6px; background: rgba(20,8,30,0.95);
+    border: 1.5px solid #c084fc; border-radius: 10px; padding: 9px 10px;
+  }
+  #shrine-box.show { display: flex; }
+
+  /* Interactive Dialogue Box */
+  #dlg-box {
+    position: absolute; left: 10px; right: 10px; bottom: 14px; z-index: 50; display: none;
+    flex-direction: column; gap: 8px; background: rgba(7,11,20,0.98);
+    border: 2px solid var(--gold-hi); border-radius: 12px; padding: 13px 14px;
+    box-shadow: 0 0 36px rgba(0,0,0,0.95);
+  }
+  #dlg-box.show { display: flex; }
+  #dlg-head {
+    display: flex; align-items: center; gap: 9px;
+    border-bottom: 1px solid rgba(200,164,92,0.35); padding-bottom: 6px;
+  }
+  #dlg-portrait {
+    width: 34px; height: 34px; border-radius: 6px; background: rgba(20,14,8,0.9);
+    border: 1px solid var(--gold); image-rendering: pixelated; flex-shrink: 0;
+  }
+  #dlg-name { font-family: Georgia, serif; font-size: 12.5px; font-weight: 800; color: #fed7aa; }
+  #dlg-text { font-size: 11.5px; line-height: 1.5; color: #f1f5f9; min-height: 44px; }
+  #dlg-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .dlg-opt {
+    width: 100%; text-align: left; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid rgba(200,164,92,0.55); background: rgba(26,20,12,0.92);
+    color: #fef3c7; font-size: 10.5px; font-weight: 700;
+  }
+  .dlg-opt:active { transform: scale(0.98); background: rgba(56,40,14,0.95); }
+  .dlg-opt.leave { border-color: rgba(148,163,184,0.45); background: rgba(15,23,42,0.9); color: #cbd5e1; }
+  #dlg-hint { font-size: 8.5px; color: var(--gold-hi); text-align: right; cursor: pointer; }
+
+  /* Touch Controls */
+  #stick-zone {
+    position: absolute; top: 90px; bottom: 0; left: 0; width: 55%;
+    z-index: 16; touch-action: none;
+  }
+  #stick-base {
+    position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+    border-radius: 50%; border: 2px solid rgba(242,204,115,0.55);
+    background: rgba(200,164,92,0.12); opacity: 0; pointer-events: none; transition: opacity 0.14s;
+  }
+  #stick-base.on { opacity: 1; }
+  #stick-knob {
+    position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    border-radius: 50%; background: radial-gradient(circle at 35% 35%,#fef08a,#b4832c);
+    border: 2px solid #fffbeb;
+  }
+
+  #arc {
+    position: absolute; right: 10px; bottom: 12px; width: 170px; height: 170px;
+    z-index: 18; pointer-events: none;
+  }
+  .abtn {
+    position: absolute; border-radius: 50%; border: 2px solid var(--gold);
+    background: rgba(10,15,26,0.88); color: #f8fafc; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: auto; touch-action: none;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.72);
+  }
+  .abtn:active, .abtn.down { transform: scale(0.9); }
+  #btn-atk { width: 72px; height: 72px; right: 4px; bottom: 4px; border-color: #f87171; background: rgba(65,12,12,0.92); font-size: 9px; }
+  #btn-dash { width: 54px; height: 54px; right: 86px; bottom: 6px; border-color: #4ade80; background: rgba(10,48,26,0.92); font-size: 8.5px; }
+  #btn-ash { width: 54px; height: 54px; right: 76px; bottom: 70px; border-color: #38bdf8; background: rgba(10,42,68,0.92); font-size: 8.5px; }
+  #btn-ash.dim { opacity: 0.42; }
+  #btn-flask { width: 46px; height: 46px; right: 12px; bottom: 86px; border-color: var(--gold-hi); background: rgba(58,34,8,0.92); font-size: 16px; }
+  #flask-cnt {
+    position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 50%;
+    background: var(--gold-hi); color: #1c1104; font-size: 9px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; border: 1.5px solid #1c1104;
+  }
+
+  /* Drawers */
+  .drawer {
+    position: absolute; inset: 0; z-index: 40; background: var(--panel);
+    display: flex; flex-direction: column; padding: 14px 13px;
+  }
+  .drawer.hidden { display: none !important; }
+  .d-head {
+    position: relative; text-align: center; padding: 4px 12px 0 56px; min-height: 40px;
+    display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;
+  }
+  .d-close {
+    position: absolute; left: 0; top: 2px; width: 38px; height: 38px; border-radius: 50%;
+    border: 1.5px solid var(--gold); background: rgba(14,20,34,0.95); color: var(--gold-hi);
+    font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  }
+  .d-title { font-family: Georgia, serif; font-size: 16.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold-hi); margin: 0; }
+  .d-sub { font-size: 9px; color: #94a3b8; margin-top: 3px; }
+  .rule { height: 1px; background: linear-gradient(90deg,transparent,var(--gold),transparent); margin: 10px 0; flex-shrink: 0; }
+  .tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-bottom: 8px; flex-shrink: 0; }
+  .tab {
+    padding: 8px 2px; border-radius: 7px; border: 1px solid rgba(200,164,92,0.35);
+    background: rgba(12,18,30,0.85); color: #94a3b8; font-size: 8.5px; font-weight: 700;
+  }
+  .tab.active { border-color: var(--gold-hi); background: rgba(56,40,12,0.88); color: var(--gold-hi); }
+  .d-body {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px;
+  }
+  .card {
+    background: rgba(14,20,34,0.92); border: 1.5px solid rgba(200,164,92,0.32);
+    border-radius: 10px; padding: 9px 10px; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px;
+  }
+  .card.eq { border-color: var(--gold-hi); background: rgba(52,38,14,0.55); }
+  .card.lock { opacity: 0.48; }
+  .codex-p {
+    width: 44px; height: 44px; border-radius: 7px; background: rgba(6,10,18,0.9);
+    border: 1px solid rgba(200,164,92,0.4); image-rendering: pixelated; flex-shrink: 0;
+  }
+  .ct { font-size: 10.5px; font-weight: 700; color: #f8fafc; }
+  .cm { font-size: 9px; color: var(--cyan); margin-top: 2px; }
+  .cl { font-size: 9px; color: #94a3b8; font-style: italic; margin-top: 3px; line-height: 1.3; }
+  .sbtn {
+    padding: 7px 9px; border-radius: 7px; border: 1.5px solid var(--gold-hi);
+    background: rgba(56,40,12,0.9); color: var(--gold-hi); font-size: 8.5px; font-weight: 800; flex-shrink: 0;
+  }
+  .sbtn:disabled { opacity: 0.35; }
+  .cta {
+    width: 100%; min-height: 46px; border-radius: 10px; border: 2px solid var(--gold-hi);
+    background: linear-gradient(180deg,#422f10,#1f1506); color: #fef3c7;
+    font-family: Georgia, serif; font-weight: 800; font-size: 13.5px; letter-spacing: 0.12em;
+  }
+  .cta-ghost {
+    width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.45);
+    background: rgba(15,23,42,0.9); color: #cbd5e1; font-size: 10px; font-weight: 700;
+  }
+  .cta-danger {
+    width: 100%; min-height: 42px; border-radius: 10px; border: 1.5px solid #ef4444;
+    background: rgba(69,10,10,0.9); color: #fecaca; font-size: 10.5px; font-weight: 800;
+  }
+  .d-foot { display: flex; flex-direction: column; gap: 7px; padding-top: 8px; flex-shrink: 0; }
+  .save-card {
+    width: 100%; background: linear-gradient(180deg,rgba(44,32,12,0.65),rgba(12,16,26,0.92));
+    border: 1.5px solid var(--gold-hi); border-radius: 11px; padding: 10px; text-align: left;
+  }
+  .sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; font-size: 9.5px; }
+  .scell { background: rgba(6,10,18,0.75); border: 1px solid rgba(200,164,92,0.25); border-radius: 6px; padding: 5px 7px; }
+  .code-in {
+    width: 100%; background: #060a14; border: 1px solid rgba(200,164,92,0.5);
+    border-radius: 8px; color: #e2e8f0; padding: 8px; font-size: 10px;
+    -webkit-user-select: text; user-select: text;
+  }
+  #title-overlay { background: rgba(3,7,18,0.72); }
+  .title-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 9px; }
+  .logo { font-family: Georgia, serif; font-size: 27px; font-weight: 800; letter-spacing: 0.12em; color: var(--gold-hi); margin: 0; text-shadow: 0 0 22px rgba(242,204,115,0.55); }
+  .modal-center { justify-content: center; align-items: center; background: rgba(2,4,10,0.9); }
+  .modal-box { width: 100%; background: rgba(12,18,30,0.98); border: 2px solid var(--gold-hi); border-radius: 14px; padding: 18px 15px; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <canvas id="game-canvas"></canvas>
+  <div id="counter-flash"></div>
+
+  <!-- HUD -->
+  <header id="hud">
+    <div class="bars">
+      <div class="bars-top">
+        <div>
+          <span id="hud-lvl">LV.1</span>
+          <span id="hud-ng" class="badge">NG+1</span>
+          <span id="hud-hero" class="badge">★ HERO</span>
+        </div>
+        <span id="hud-zone" style="color:#38bdf8;font-size:8px;">SUNLIGHT REEF</span>
+      </div>
+      <div class="bar-row"><span>HP</span><div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div></div>
+      <div class="bar-row"><span>FP</span><div class="bar-bg"><div id="fp-fill" class="bar-fill"></div></div></div>
+      <div class="bar-row"><span>ST</span><div class="bar-bg"><div id="st-fill" class="bar-fill"></div></div></div>
+    </div>
+    <div class="hud-r">
+      <div class="pills">
+        <div class="pill" id="hud-depth" style="color:#38bdf8;">0m</div>
+        <div class="pill" style="color:#f2cc73;">◈ <span id="hud-runes">0</span></div>
+        <div class="pill" style="color:#c084fc;">◆ <span id="hud-shards">0</span></div>
+      </div>
+      <div class="icon-row">
+        <button id="btn-save" class="ibtn" type="button" title="Save">💾</button>
+        <button id="btn-bgm" class="ibtn" type="button" title="Music">🎵</button>
+        <button id="btn-sfx" class="ibtn" type="button" title="SFX">🔊</button>
+        <button id="btn-bag" class="ibtn" type="button" title="Bag">🎒</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mini-Map -->
+  <aside id="minimap">
+    <div class="mm-band mm-0"></div>
+    <div class="mm-band mm-1"></div>
+    <div class="mm-band mm-2"></div>
+    <div class="mm-band mm-3"></div>
+    <div class="mm-band mm-4"></div>
+    <div id="mm-marks"></div>
+    <div id="mm-player" style="top:0%;"></div>
+  </aside>
+
+  <!-- Boss HUD -->
+  <div id="boss-hud">
+    <div id="boss-name"></div>
+    <div class="boss-bar"><div id="boss-hp-fill"></div></div>
+    <div class="poise-bar"><div id="boss-poise-fill"></div></div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="banner"><h2 id="banner-t"></h2><div id="banner-s"></div></div>
+
+  <!-- Shrine -->
+  <div id="shrine-box">
+    <div style="font-size:10px;font-weight:800;color:#e9d5ff;">⛩️ CURSED SHRINE — OPTIONAL PACT</div>
+    <div id="shrine-desc" style="font-size:9.5px;color:#f8fafc;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button id="btn-shrine-yes" class="sbtn" type="button">ACCEPT</button>
+      <button id="btn-shrine-no" class="cta-ghost" style="min-height:32px;font-size:9px;" type="button">IGNORE</button>
+    </div>
+  </div>
+
+  <!-- Contextual Pills -->
+  <div id="ctx-stack">
+    <button id="pill-vent" class="ctx-pill" type="button">✦ REST AT VENT ✦</button>
+    <button id="pill-talk" class="ctx-pill npc" type="button">💬 TALK TO VAELEN</button>
+    <button id="pill-blood" class="ctx-pill blood" type="button">◈ RECLAIM BLOODSTAIN</button>
+    <button id="pill-rift" class="ctx-pill rift" type="button">🩸 ENTER RIFT</button>
+    <button id="pill-portal" class="ctx-pill" type="button">🌀 RETURN TO TRENCH</button>
+  </div>
+
+  <!-- Interactive Dialogue Box -->
+  <div id="dlg-box">
+    <div id="dlg-head">
+      <canvas id="dlg-portrait" width="34" height="34"></canvas>
+      <div id="dlg-name">VAELEN, THE SUNKEN CARTOGRAPHER</div>
+    </div>
+    <div id="dlg-text"></div>
+    <div id="dlg-choices"></div>
+    <div id="dlg-hint">TAP TO CONTINUE ▼</div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="stick-zone">
+    <div id="stick-base"><div id="stick-knob"></div></div>
+  </div>
+  <div id="arc">
+    <button id="btn-flask" class="abtn" type="button">🧪<span id="flask-cnt">3</span></button>
+    <button id="btn-ash" class="abtn" type="button">✦<br>ASH</button>
+    <button id="btn-dash" class="abtn" type="button">💨<br>DASH</button>
+    <button id="btn-atk" class="abtn" type="button"><span id="atk-icon" style="font-size:20px;">🗡️</span><span id="atk-lbl">ATK</span></button>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="drawer">
+    <div class="title-mid">
+      <canvas id="title-krill" width="64" height="64" style="image-rendering:pixelated;"></canvas>
+      <h1 class="logo">ABYSSAL DRIFT II</h1>
+      <div style="color:#38bdf8;font-size:10.5px;font-weight:800;letter-spacing:0.12em;">ELDEN KRILL · v2.3.1 PIXEL &amp; PARLEY</div>
+      <div class="rule" style="width:82%;"></div>
+
+      <div id="sd-card" class="save-card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--gold-hi);font-weight:800;">
+          <span>💾 SAVED DIVE <span id="sd-ng" style="color:#38bdf8;"></span> <span id="sd-hero" class="badge">★ HERO</span></span>
+          <span id="sd-lvl" style="color:#f2cc73;">LV.1</span>
+        </div>
+        <div class="sgrid">
+          <div class="scell">DEPTH: <strong id="sd-depth" style="color:#38bdf8;">0m</strong></div>
+          <div class="scell">BOSSES: <strong id="sd-bosses" style="color:#f43f5e;">0</strong></div>
+          <div class="scell">RUNES: <strong id="sd-runes" style="color:#f2cc73;">◈ 0</strong></div>
+          <div class="scell">SHARDS: <strong id="sd-shards" style="color:#c084fc;">◆ 0</strong></div>
+        </div>
+      </div>
+
+      <p id="title-desc" style="font-size:11px;color:#cbd5e1;line-height:1.5;margin:0;">
+        The tides are still. Explore freely at your own pace, parley with <strong>Vaelen</strong>, and descend to <strong>2,000m</strong> to face <strong>The Sunken Sovereign</strong>.
+      </p>
+    </div>
+    <div class="d-foot">
+      <button id="btn-continue" class="cta hidden" type="button">CONTINUE DIVE</button>
+      <button id="btn-new-dive" class="cta" type="button">NEW DIVE</button>
+    </div>
+  </div>
+
+  <!-- CONFIRM NEW DIVE -->
+  <div id="confirm-overlay" class="drawer modal-center hidden">
+    <div class="modal-box">
+      <h3 class="d-title">START A NEW DIVE?</h3>
+      <div class="rule"></div>
+      <p style="font-size:11px;color:#cbd5e1;line-height:1.5;">This resets your current saved dive, levels, weapons, and boss progress.</p>
+      <div class="d-foot">
+        <button id="btn-confirm-yes" class="cta-danger" type="button">YES, START OVER</button>
+        <button id="btn-confirm-no" class="cta-ghost" type="button">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABYSSAL BAG DRAWER (4 DEDICATED TABS) -->
+  <div id="inv-overlay" class="drawer hidden">
+    <div class="d-head">
+      <button id="btn-inv-x" class="d-close" type="button">✕</button>
+      <h2 class="d-title">ABYSSAL BAG</h2>
+      <div id="inv-sub" class="d-sub">LV.1</div>
+    </div>
+    <div class="rule"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="weapons" type="button">WEAPONS</button>
+      <button class="tab" data-tab="talismans" type="button">TALISMANS</button>
+      <button class="tab" data-tab="codex" type="button">CODEX</button>
+      <button class="tab" data-tab="save" type="button">SAVE 💾</button>
+    </div>
+    <div id="inv-body" class="d-body"></div>
+    <div class="d-foot"><button id="btn-inv-done" class="cta" type="button">RESUME DIVE</button></div>
+  </div>
+
+  <!-- HYDROTHERMAL VENT DRAWER -->
+  <div id="vent-overlay" class="drawer hidden">
+    <div class="d-head">
+      <button id="btn-vent-x" class="d-close" type="button">✕</button>
+      <h2 class="d-title">HYDROTHERMAL VENT</h2>
+      <div class="d-sub" style="color:#f2cc73;">RESTORED · ENEMIES RESET</div>
+    </div>
+    <div class="rule"></div>
+    <div class="tabs">
+      <button class="tab active" data-vtab="level" type="button">LEVEL UP</button>
+      <button class="tab" data-vtab="smith" type="button">SMITH +5</button>
+      <button class="tab" data-vtab="map" type="button">MAP</button>
+      <button class="tab" data-vtab="ng" type="button">DEEP DIVE+</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;margin-bottom:6px;">
+      <span style="color:#f2cc73;">RUNES: ◈ <span id="v-runes">0</span></span>
+      <span style="color:#c084fc;">SHARDS: ◆ <span id="v-shards">0</span></span>
+    </div>
+    <div id="vent-body" class="d-body"></div>
+    <div class="d-foot">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <button id="btn-v-save" class="cta-ghost" type="button">💾 SAVE</button>
+        <button id="btn-v-bag" class="cta-ghost" type="button">🎒 BAG</button>
+      </div>
+      <button id="btn-v-leave" class="cta" type="button">LEAVE VENT</button>
+    </div>
+  </div>
+
+  <!-- DEATH OVERLAY -->
+  <div id="death-overlay" class="drawer modal-center hidden">
+    <div class="modal-box" style="border-color:#ef4444;">
+      <h2 class="d-title" style="color:#f87171;font-size:24px;">YOU SANK</h2>
+      <div id="death-sub" class="d-sub" style="margin-top:6px;"></div>
+      <div class="rule"></div>
+      <div class="sgrid" style="margin-bottom:10px;">
+        <div class="scell">DEPTH: <strong id="d-depth" style="color:#38bdf8;">0m</strong></div>
+        <div class="scell">BLOODSTAIN: <strong id="d-runes" style="color:#f2cc73;">◈ 0</strong></div>
+      </div>
+      <div class="d-foot">
+        <button id="btn-d-share" class="cta-ghost" type="button">📋 SHARE BUILD</button>
+        <button id="btn-rise" class="cta" type="button">RISE AT LAST VENT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY OVERLAY -->
+  <div id="victory-overlay" class="drawer modal-center hidden">
+    <div class="modal-box">
+      <div id="vic-icon" style="font-size:36px;">👑</div>
+      <h2 id="vic-title" class="d-title" style="font-size:22px;">HERO OF THE TRENCH</h2>
+      <div id="vic-sub" class="d-sub" style="color:#fde047;"></div>
+      <div class="rule"></div>
+      <p id="vic-epi" style="font-size:11px;color:#cbd5e1;line-height:1.5;margin:0 0 10px;"></p>
+      <div class="d-foot">
+        <button id="btn-vic-share" class="cta-ghost" type="button">📋 SHARE BUILD</button>
+        <button id="btn-vic-go" class="cta" type="button">RETURN TO THRONE CHAMBER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MID-FIGHT CHOICE OVERLAY (2000m Phase 2) -->
+  <div id="choice-overlay" class="drawer modal-center hidden">
+    <div class="modal-box">
+      <div style="font-size:30px;margin-bottom:4px;">🏮⚡</div>
+      <h3 class="d-title" style="font-size:18px;">VAELEN IS PINNED!</h3>
+      <div class="rule"></div>
+      <p style="font-size:11px;color:#e2e8f0;line-height:1.5;margin:0 0 12px;">
+        The Sunken Sovereign's surge slams Vaelen against a fractured pillar! His brass lantern cracks as the gilded trident rises.
+      </p>
+      <div class="d-foot">
+        <button id="btn-choice-save" class="cta" type="button">🛡️ SAVE VAELEN</button>
+        <button id="btn-choice-run" class="cta-danger" type="button">💨 RUN FOR YOUR LIFE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==================== SAFE STORAGE & HAPTICS ====================
+  const SAVE_KEY = "abyssal_elden_krill_v23";
+  let memStorage = null;
+  function storageGet(k) {
+    try { return window.localStorage.getItem(k); } catch (e) { return memStorage; }
+  }
+  function storageSet(k, v) {
+    memStorage = v;
+    try { window.localStorage.setItem(k, v); } catch (e) {}
+  }
+  function vib(p) {
+    try { if (navigator && navigator.vibrate) navigator.vibrate(p); } catch (e) {}
+  }
+
+  // ==================== OFFSCREEN PIXEL-ART SPRITE COMPILER ====================
+  function makeSprite(rows, palette, pxScale) {
+    const h = rows.length, w = rows[0].length;
+    const c = document.createElement("canvas");
+    c.width = w * pxScale;
+    c.height = h * pxScale;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    for (let y = 0; y < h; y++) {
+      const r = rows[y];
+      for (let x = 0; x < w; x++) {
+        const ch = r[x];
+        if (ch !== "." && palette[ch]) {
+          g.fillStyle = palette[ch];
+          g.fillRect(x * pxScale, y * pxScale, pxScale, pxScale);
+        }
+      }
+    }
+    return c;
+  }
+
+  const SPR = {};
+  function initSprites() {
+    // Player Elden Krill (2 swimming frames)
+    const krillPal = { r: "#f43f5e", c: "#fb7185", d: "#9f1239", g: "#f2cc73", e: "#fef08a", k: "#0f172a" };
+    SPR.krill0 = makeSprite([
+      "....g..g....",
+      "...g....g...",
+      "....rrrr....",
+      "...rreerr...",
+      "..rrccccrr..",
+      "..drrrrrrd..",
+      "...ddrrdd...",
+      "..d.rrrr.d..",
+      "....dddd....",
+      "...dd..dd...",
+      "..dd....dd.."
+    ], krillPal, 3);
+    SPR.krill1 = makeSprite([
+      "...g....g...",
+      "....g..g....",
+      "....rrrr....",
+      "...rreerr...",
+      "..rrccccrr..",
+      "..drrrrrrd..",
+      "...ddrrdd...",
+      "...drrrrd...",
+      "....dddd....",
+      "....dddd....",
+      "...dd..dd..."
+    ], krillPal, 3);
+
+    // Recusant Vex (Crimson Phantom Krill)
+    const vexPal = { r: "#e11d48", c: "#fda4af", d: "#4c0519", g: "#ff2a5f", e: "#fef08a" };
+    SPR.vex = makeSprite([
+      "...g....g...",
+      "..g.rrrr.g..",
+      "..rreerrrr..",
+      ".g.rccccr.g.",
+      "..drrrrrrd..",
+      "...ddrrdd...",
+      "..g.rrrr.g..",
+      "....dddd....",
+      "...dd..dd...",
+      "..gg....gg.."
+    ], vexPal, 3);
+
+    // Vaelen (Hermit Crab Scholar + Lantern)
+    SPR.vaelen = makeSprite([
+      "....ssss....",
+      "..ssbbssbs..",
+      ".ssbbbbbbss.",
+      ".sbbssbbssb.",
+      "..ssbbbbss.l",
+      "..oooooooo.y",
+      ".oekooooeko.",
+      "..oooooooo..",
+      ".oo.oo.oo.oo"
+    ], { s: "#92400e", b: "#d97706", o: "#ea580c", e: "#fef08a", k: "#0f172a", l: "#f2cc73", y: "#fef08a" }, 3);
+
+    // Vaelen Memorial Lantern
+    SPR.lantern = makeSprite([
+      "...gg...",
+      "..gggg..",
+      ".g.yy.g.",
+      ".gyyyyg.",
+      ".g.yy.g.",
+      "..gggg..",
+      ".gggggg."
+    ], { g: "#c8a45c", y: "#fef08a" }, 3);
+
+    // Enemies (8 distinct pixel sprites)
+    SPR.scout = makeSprite([
+      "....bb....",
+      "..bbbbbb..",
+      ".bbeyyebb.",
+      "bbbbbbbbbb",
+      "..bb..bb..",
+      ".bb....bb."
+    ], { b: "#0ea5e9", e: "#0f172a", y: "#fef08a" }, 3);
+
+    SPR.brute = makeSprite([
+      "..dddddd..",
+      ".ddbbbbdd.",
+      "ddbbeybbdd",
+      "ddbbbbbbdd",
+      "dddddddddd",
+      ".dd.dd.dd."
+    ], { d: "#475569", b: "#94a3b8", e: "#ef4444", y: "#fef08a" }, 3);
+
+    SPR.eel = makeSprite([
+      "..gggg....",
+      ".ggeegg...",
+      "..ggggg...",
+      "...ggggg..",
+      "....gggg..",
+      "...gggg...",
+      "..ggg....."
+    ], { g: "#22c55e", e: "#fef08a" }, 3);
+
+    SPR.stalker = makeSprite([
+      "...pppp...",
+      "..pppppp..",
+      ".pppeeppp.",
+      "..pppppp..",
+      ".p.pppp.p.",
+      "p..p..p..p"
+    ], { p: "#6366f1", e: "#f43f5e" }, 3);
+
+    SPR.wisp = makeSprite([
+      "....oo....",
+      "..ooyyoo..",
+      ".ooyyyyoo.",
+      "..ooyyoo..",
+      "...oooo...",
+      "....oo...."
+    ], { o: "#f97316", y: "#fef08a" }, 3);
+
+    SPR.knight = makeSprite([
+      "...gggg...",
+      "..gddddg..",
+      ".gddeeddg.",
+      ".gddddddg.",
+      "..gddddg..",
+      "..dd..dd.."
+    ], { g: "#c8a45c", d: "#334155", e: "#38bdf8" }, 3);
+
+    SPR.sentinel = makeSprite([
+      "...yyyy...",
+      "..ywwwwy..",
+      ".ywwggwwy.",
+      ".ywwwwwwy.",
+      "..ywwwwy..",
+      "..ww..ww.."
+    ], { y: "#f2cc73", w: "#e2e8f0", g: "#a855f7" }, 3);
+
+    SPR.scarab = makeSprite([
+      "...gggg...",
+      "..gyyyyg..",
+      ".gyyggyyg.",
+      ".gyyyyyyg.",
+      "..gggggg..",
+      ".g..gg..g."
+    ], { g: "#ca8a04", y: "#fef08a" }, 3);
+
+    // Bosses (Multi-part crisp pixel sprites)
+    SPR.mirefin = makeSprite([
+      ".......yy.....",
+      "......yyyy....",
+      ".....p........",
+      "....pppppp....",
+      "..pppppppppp..",
+      ".ppppeepppppp.",
+      "pppppppppppppp",
+      "ppw.w.w.w.wpp.",
+      ".pppppppppppp.",
+      "..pppppppppp.."
+    ], { p: "#6b21a8", e: "#fef08a", y: "#38bdf8", w: "#f8fafc" }, 4);
+
+    SPR.krakoth = makeSprite([
+      "....rrrrrr....",
+      "..rrrrrrrrrr..",
+      ".rrrrrddrrrrr.",
+      ".rrryyrrryyrr.",
+      ".rrrrrrrrrrrr.",
+      "..rrrrrrrrrr..",
+      ".rr.rr..rr.rr.",
+      "rr..rr..rr..rr",
+      "r...r....r...r"
+    ], { r: "#9f1239", d: "#4c0519", y: "#f2cc73" }, 4);
+
+    SPR.vespera = makeSprite([
+      ".....pppp.....",
+      "...ppwwwwpp...",
+      "..ppwweeppww..",
+      ".pppwwwwwwppp.",
+      "pp..wwwwww..pp",
+      "p...pwwwwp...p",
+      "....pp..pp....",
+      "...pp....pp..."
+    ], { p: "#f472b6", w: "#fdf2f8", e: "#38bdf8" }, 4);
+
+    SPR.sovereign = makeSprite([
+      "...g.g..g.g...",
+      "...gggggggg...",
+      "..vvggggggvv..",
+      ".vvggeeeeggvv.",
+      "vvvggggggggvvv",
+      "vv.gggggggg.vv",
+      "v..vvggggvv..v",
+      "...vv....vv...",
+      "..vv......vv.."
+    ], { g: "#f2cc73", v: "#581c87", e: "#38bdf8" }, 4);
+
+    // Landmarks
+    SPR.vent = makeSprite([
+      "....yy....",
+      "...yyyy...",
+      "..dddddd..",
+      ".ddggggdd.",
+      "dddddddddd"
+    ], { d: "#334155", g: "#f2cc73", y: "#fef08a" }, 4);
+
+    SPR.shrine = makeSprite([
+      "..pppppp..",
+      ".ppvvvvpp.",
+      "..ppvvpp..",
+      "..ppyypp..",
+      ".pppppppp.",
+      "pppppppppp"
+    ], { p: "#581c87", v: "#a855f7", y: "#f2cc73" }, 4);
+
+    SPR.barrier = makeSprite([
+      "..bbbbbb..",
+      ".bbddddbb.",
+      "bbddbbddbb",
+      "bbddddddbb",
+      ".bbbbbbbb."
+    ], { b: "#78350f", d: "#451a03" }, 4);
+
+    SPR.barrierGold = makeSprite([
+      "..gggggg..",
+      ".ggddddgg.",
+      "ggddggddgg",
+      "ggddddddgg",
+      ".gggggggg."
+    ], { g: "#d97706", d: "#78350f" }, 4);
+  }
+  initSprites();
+
+  // ==================== AUDIO ENGINE (8-BIT WEB AUDIO) ====================
+  const audio = {
+    ctx: null, sfxMuted: false, bgmMuted: false, track: "zone_0", step: 0, timer: null,
+    unlock() {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        if (!this.timer) this.timer = setInterval(() => this.tick(), 210);
+      } catch (e) {}
+    },
+    setTrack(t) { if (this.track !== t) { this.track = t; this.step = 0; } },
+    tone(f1, f2, dur, type = "sine", vol = 0.055, delay = 0, isBgm = false) {
+      if (!this.ctx || (isBgm ? this.bgmMuted : this.sfxMuted)) return;
+      try {
+        const t = this.ctx.currentTime + delay;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f1, t);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      } catch (e) {}
+    },
+    tick() {
+      if (this.bgmMuted || !this.ctx || state !== "playing") return;
+      const s = this.step++;
+      if (this.track === "boss" || this.track === "sovereign") {
+        const seq = this.track === "sovereign"
+          ? [73.4, 73.4, 87.3, 98, 82.4, 73.4, 65.4, 73.4]
+          : [65.4, 65.4, 77.8, 65.4, 87.3, 82.4, 73.4, 65.4];
+        const b = seq[s % 8];
+        this.tone(b, b * 0.95, 0.16, "sawtooth", 0.024, 0, true);
+        if (s % 2 === 0) this.tone(b * 3, b * 3, 0.14, "square", 0.012, 0, true);
+      } else if (this.track === "vex") {
+        const r = [164.8, 196, 220, 196, 233.1, 220, 196, 146.8][s % 8];
+        this.tone(r, r * 0.97, 0.13, "sawtooth", 0.024, 0, true);
+      } else if (s % 6 === 0) {
+        const zi = parseInt(this.track.split("_")[1] || "0", 10);
+        const sc = [
+          [130.8, 164.8, 196, 146.8],
+          [110, 130.8, 146.8, 98],
+          [87.3, 103.8, 98, 73.4],
+          [146.8, 174.6, 220, 164.8],
+          [98, 116.5, 130.8, 87.3]
+        ][Math.min(4, zi)];
+        const n = sc[Math.floor(s / 6) % sc.length];
+        this.tone(n, n * 0.99, 0.95, "triangle", 0.022, 0, true);
+      }
+    },
+    slash(h) { this.tone(h ? 160 : 390, h ? 52 : 130, h ? 0.2 : 0.1, "sawtooth", h ? 0.08 : 0.05); },
+    heavy() { this.tone(190, 50, 0.24, "sawtooth", 0.1); this.tone(360, 110, 0.18, "square", 0.05, 0.03); },
+    chargeReady() { this.tone(784, 1046, 0.14, "sine", 0.08); },
+    dash() { this.tone(280, 560, 0.1, "sine", 0.05); },
+    counter() { this.tone(587, 880, 0.12, "triangle", 0.1); this.tone(880, 1318, 0.22, "sine", 0.1, 0.05); },
+    hit() { this.tone(150, 55, 0.12, "square", 0.075); },
+    poise() { this.tone(523, 784, 0.25, "triangle", 0.09); },
+    heal() { this.tone(440, 660, 0.16, "sine", 0.07); this.tone(660, 880, 0.2, "triangle", 0.07, 0.09); },
+    save() { this.tone(587, 880, 0.18, "triangle", 0.07); },
+    talk() { this.tone(320, 370, 0.07, "triangle", 0.045); },
+    glint() { this.tone(880, 1320, 0.1, "sine", 0.06); },
+    roar() { this.tone(120, 40, 0.45, "sawtooth", 0.11); },
+    fanfare() { this.tone(262, 262, 0.18, "triangle", 0.08); this.tone(330, 330, 0.18, "triangle", 0.08, 0.12); this.tone(392, 392, 0.35, "triangle", 0.09, 0.24); }
+  };
+
+  // ==================== DATA ====================
+  const DEPTH_SCALE = 14;
+  const BIOMES = [
+    { name: "SUNLIGHT REEF",     min: 0,    top: [12,54,88],  bot: [5,24,48],  wall: "#081c30", edge: "#164e63", accent: "#38bdf8" },
+    { name: "TWILIGHT WRECKAGE", min: 500,  top: [9,25,52],   bot: [4,11,26],  wall: "#091324", edge: "#334155", accent: "#818cf8" },
+    { name: "MIDNIGHT CALDERA",  min: 1000, top: [20,10,32],  bot: [6,4,14],   wall: "#0f0916", edge: "#4c1d95", accent: "#f97316" },
+    { name: "THE HADAL THRONE",  min: 1500, top: [28,18,40],  bot: [10,6,18],  wall: "#150e20", edge: "#c8a45c", accent: "#f2cc73" },
+    { name: "HADAL OSSUARY",     min: 2000, top: [26,4,14],   bot: [2,2,6],    wall: "#070208", edge: "#9f1239", accent: "#f43f5e" }
+  ];
+
+  const WEAPONS = {
+    shiv:       { id: "shiv",       icon: "🗡️", name: "Barnacle Shiv",          melee: true,  charge: 0.55, dmg: 15, stam: 14, fp: 16, poise: 12, wind: 0.08, act: 0.08, rec: 0.14, range: 54, slow: 0.6,  ash: "Quickstep Flurry", col: "#cbd5e1" },
+    moonveil:   { id: "moonveil",   icon: "🌙", name: "Moonveil Pincer",        melee: true,  charge: 0.65, dmg: 27, stam: 24, fp: 24, poise: 22, wind: 0.17, act: 0.10, rec: 0.24, range: 68, slow: 0.45, ash: "Tidal Wave",       col: "#38bdf8" },
+    staff:      { id: "staff",      icon: "🪸", name: "Glintstone Coral Staff", melee: false, charge: 0,    dmg: 22, stam: 18, fp: 10, poise: 14, wind: 0.18, act: 0.08, rec: 0.22, range: 240, slow: 0.4, ash: "Comet Current",    col: "#a855f7" },
+    greatsword: { id: "greatsword", icon: "⚔️", name: "Whalebone Greatsword",   melee: true,  charge: 0.75, dmg: 56, stam: 38, fp: 30, poise: 62, wind: 0.28, act: 0.12, rec: 0.34, range: 90, slow: 0.25, ash: "Abyssal Slam",     col: "#f1f5f9" },
+    scythe:     { id: "scythe",     icon: "🩸", name: "Ink-Reaver Scythe",      melee: true,  charge: 0.65, dmg: 38, stam: 28, fp: 28, poise: 28, wind: 0.21, act: 0.10, rec: 0.28, range: 82, slow: 0.38, ash: "Maelstrom Pull",   col: "#e11d48" },
+    blossom:    { id: "blossom",    icon: "🌸", name: "Trench-Blossom Blade",   melee: true,  charge: 0.55, dmg: 31, stam: 20, fp: 32, poise: 20, wind: 0.12, act: 0.09, rec: 0.18, range: 68, slow: 0.52, ash: "Krillfowl Dance",  col: "#fda4af" }
+  };
+
+  const TALISMANS = {
+    pearl: { id: "pearl", name: "Crimson Amber Pearl",      eff: "+15% Max HP",                    lore: "Warm pearl from the sunlit shallows." },
+    dew:   { id: "dew",   name: "Cerulean Kelp Dew",        eff: "+20% Max FP & FP Regen",         lore: "Bioluminescent dew treasured by reef mystics." },
+    charm: { id: "charm", name: "Viridian Current Charm",   eff: "+20% Stamina Regen",             lore: "Grants the calm breath of deep-sea elders." },
+    fang:  { id: "fang",  name: "Abyssal Fang",             eff: "+20% Weapon & Ash DMG",          lore: "A serrated trophy torn from Krakoth." },
+    crest: { id: "crest", name: "Recusant's Crimson Crest", eff: "+25% Charged Heavy & Counter DMG",lore: "Claimed from Recusant Vex in the Crimson Alcove." }
+  };
+
+  const CODEX = [
+    { id: "scout",     spr: "scout",     name: "Reef Scout",           cat: "MINION · 0m+",     lore: "Swift sunlit patroller that darts at intruders." },
+    { id: "brute",     spr: "brute",     name: "Barnacle Brute",       cat: "MINION · 0m+",     lore: "Heavy-shelled guardian of coral corridors." },
+    { id: "eel",       spr: "eel",       name: "Abyssal Eel",          cat: "MINION · 500m+",   lore: "Coils in shipwreck hulls before lunging." },
+    { id: "stalker",   spr: "stalker",   name: "Wreckage Stalker",     cat: "MINION · 500m+",   lore: "Haunts sunken masts in the twilight gloom." },
+    { id: "wisp",      spr: "wisp",      name: "Caldera Wisp",         cat: "MINION · 1000m+",  lore: "Fires searing bolts of volcanic luminescence." },
+    { id: "knight",    spr: "knight",    name: "Trench Knight",        cat: "GUARD · 1500m+",   lore: "Sworn sentinel of the sunken colonnades." },
+    { id: "sentinel",  spr: "sentinel",  name: "Gilded Sentinel",      cat: "GUARD · 1500m+",   lore: "Ivory-armored warden of the Hadal Throne." },
+    { id: "scarab",    spr: "scarab",    name: "Golden Scarab Krill",  cat: "DISCOVERY",        lore: "Flees on sight. Drops Abyssal Shards & Runes." },
+    { id: "vaelen",    spr: "vaelen",    name: "Vaelen",               cat: "CARTOGRAPHER",     lore: "A witty hermit crab who maps the trench by lantern-light." },
+    { id: "mirefin",   spr: "mirefin",   name: "Mire-Fin",             cat: "BOSS · 500m",      lore: "Holds its lure still a heartbeat before snapping." },
+    { id: "krakoth",   spr: "krakoth",   name: "Krakoth",              cat: "BOSS · 1000m",     lore: "Cloaks the wreckage in cursed ink." },
+    { id: "vespera",   spr: "vespera",   name: "Vespera",              cat: "BOSS · 1500m",     lore: "Unmatched blade of the deep trench." },
+    { id: "vex",       spr: "vex",       name: "Recusant Vex",         cat: "INVADER · 1250m",  lore: "Rival phantom krill guarding the Crimson Alcove." },
+    { id: "sovereign", spr: "sovereign", name: "The Sunken Sovereign", cat: "FINAL · 2000m",    lore: "Fallen Krill Monarch who froze the great currents." }
+  ];
+
+  // ==================== SAVE STATE & MIGRATION ====================
+  function defaultSave() {
+    return {
+      v: 2.31, hasDive: false, ngPlus: 0, depth: 0, bestDepth: 0, safeVent: 0,
+      vents: [0], runes: 0, shards: 0,
+      stats: { vigor: 1, endurance: 1, mind: 1, might: 1 },
+      hp: 112, fp: 66, flasks: 3,
+      weapons: ["shiv"], eqWeapon: "shiv",
+      wLv: { shiv: 0, moonveil: 0, staff: 0, greatsword: 0, scythe: 0, blossom: 0 },
+      talismans: [], eqTalismans: [],
+      codex: {}, defeated: [], bossesFelled: 0, bloodstain: null,
+      vaelen: { hasAstrolabe: false, returned: false, ending: null },
+      hero: false, riftFound: false, vexDead: false, bgmMuted: false, sfxMuted: false
+    };
+  }
+  function migrateSave(raw) {
+    const d = defaultSave();
+    if (!raw || typeof raw !== "object") return d;
+    const s = {
+      ...d, ...raw,
+      stats: { ...d.stats, ...(raw.stats || {}) },
+      wLv: { ...d.wLv, ...(raw.wLv || {}) },
+      vaelen: { ...d.vaelen, ...(raw.vaelen || {}) },
+      codex: { ...(raw.codex || {}) }
+    };
+    delete s.spiritAshes; delete s.equippedSpirit; delete s.remembrances;
+    // Migrate older talisman ids cleanly
+    const mapT = (id) => id === "tidal" ? "charm" : id === "grace" ? "dew" : id;
+    s.talismans = Array.from(new Set((s.talismans || []).map(mapT).filter((id) => TALISMANS[id])));
+    s.eqTalismans = Array.from(new Set((s.eqTalismans || []).map(mapT).filter((id) => TALISMANS[id]))).slice(0, 2);
+    if (!Array.isArray(s.vents) || !s.vents.includes(0)) s.vents = [0, ...(s.vents || [])];
+    s.vents = Array.from(new Set(s.vents)).sort((a, b) => a - b);
+    s.v = 2.31;
+    return s;
+  }
+  let save = defaultSave();
+  try {
+    const raw = storageGet(SAVE_KEY);
+    if (raw) save = migrateSave(JSON.parse(raw));
+  } catch (e) {}
+  audio.bgmMuted = !!save.bgmMuted;
+  audio.sfxMuted = !!save.sfxMuted;
+
+  function persist(toastMsg) {
+    if (state !== "title" && state !== "dead") {
+      save.hasDive = true;
+      save.depth = Math.floor(depth);
+      save.bestDepth = Math.max(save.bestDepth, save.depth);
+      save.hp = Math.max(1, Math.round(player.hp));
+      save.fp = Math.round(player.fp);
+      save.flasks = player.flasks;
+    }
+    save.bgmMuted = audio.bgmMuted;
+    save.sfxMuted = audio.sfxMuted;
+    try { storageSet(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    if (toastMsg) { audio.save(); vib([15, 20, 15]); showToast(toastMsg); }
+  }
+
+  function recordCodex(id, killed) {
+    if (!save.codex[id]) save.codex[id] = { seen: true, kills: 0 };
+    save.codex[id].seen = true;
+    if (killed) save.codex[id].kills++;
+  }
+
+  // ==================== DOM HELPERS ====================
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const shell = $("shell");
+  let W = 390, H = 720;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = shell.clientWidth || 390; H = shell.clientHeight || 720;
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  let toastT = null;
+  function showToast(m) {
+    const el = $("toast"); el.textContent = m; el.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+  let banT = null;
+  function showBanner(t, s = "", col = "#f2cc73", dur = 2200) {
+    $("banner-t").textContent = t; $("banner-t").style.color = col;
+    $("banner-s").textContent = s; $("banner").classList.add("show");
+    clearTimeout(banT); banT = setTimeout(() => $("banner").classList.remove("show"), dur);
+  }
+  function copyText(txt, msg) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.left = "-9999px";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); showToast(msg); } catch (e) { showToast("COPY FAILED"); }
+    document.body.removeChild(ta);
+  }
+  function shareBuild() {
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    const lv = save.wLv[w.id] || 0;
+    const s = save.stats;
+    const txt = [
+      `🦐 ABYSSAL DRIFT II v2.3.1${save.hero ? " · ★ HERO" : ""}`,
+      `🌊 Depth: ${Math.floor(depth)}m${save.ngPlus ? ` · NG+${save.ngPlus}` : ""}`,
+      `👑 Bosses: ${save.bossesFelled} · LV.${getLvl()}`,
+      `${w.icon} ${w.name}${lv ? ` +${lv}` : ""}`,
+      `📊 VIG ${s.vigor} END ${s.endurance} MND ${s.mind} MGT ${s.might}`
+    ].join("\n");
+    copyText(txt, "📋 BUILD RECEIPT COPIED!");
+  }
+
+  // ==================== GAME STATE ====================
+  let state = "title";
+  let depth = 0, camY = 0, lookY = 0, timeNow = 0, lastT = 0;
+  let hitStop = 0, shakeT = 0, shakeM = 0;
+  let invTab = "weapons", ventTab = "level", invFromVent = false;
+  let inAlcove = false, alcoveRet = { x: 195, y: 1250 * DEPTH_SCALE, camY: 1250 * DEPTH_SCALE - 300 };
+  let vex = null, portal = null;
+  let boss = null, bossActive = false, arenaTop = 0, arenaBot = 0, vaelenAlly = null, pendingEnd = null;
+  let nearVent = null, nearVaelen = false, nearBlood = false, nearRift = false, nearPortal = false, nearShrine = null;
+  let shrineBuff = { dmg: 1, rune: 1 };
+
+  let vents = [], enemies = [], barriers = [], forks = [], streams = [], shrines = [], drops = [];
+  let projectiles = [], particles = [], floats = [], generatedTo = 0;
+
+  const player = {
+    x: 195, y: 75, vx: 0, vy: 0, ax: 0, ay: 1, r: 14,
+    hp: 112, maxHp: 112, fp: 66, maxFp: 66, st: 100, maxSt: 100,
+    stDelay: 0, exhausted: false, flasks: 3, maxFlasks: 3,
+    dashT: 0, dashX: 0, dashY: 1, invuln: 0, perfectT: 0, counterReady: false,
+    atkState: "idle", atkT: 0, swingAng: 0, hitSet: new Set(), heavy: false,
+    charging: false, chargeHold: 0, chargePct: 0, chargeFull: false,
+    buf: null, bufT: 0, ghosts: []
+  };
+
+  function getLvl() { const s = save.stats; return s.vigor + s.endurance + s.mind + s.might - 3; }
+  function getCost() { return 75 + getLvl() * 60; }
+  function getZone(d) { for (let i = BIOMES.length - 1; i >= 0; i--) if (d >= BIOMES[i].min) return i; return 0; }
+  function getMight() {
+    return (1 + (save.stats.might - 1) * 0.16) * (save.eqTalismans.includes("fang") ? 1.2 : 1) * shrineBuff.dmg;
+  }
+  function getRuneMult() {
+    return (1 + save.ngPlus * 0.5) * shrineBuff.rune;
+  }
+  function getStamRegen() {
+    return (30 + save.stats.endurance * 3.5) * (save.eqTalismans.includes("charm") ? 1.2 : 1);
+  }
+  function recalc(refill) {
+    const baseHp = 90 + save.stats.vigor * 22;
+    const baseFp = 50 + save.stats.mind * 16;
+    player.maxHp = Math.round(save.eqTalismans.includes("pearl") ? baseHp * 1.15 : baseHp);
+    player.maxFp = Math.round(save.eqTalismans.includes("dew") ? baseFp * 1.2 : baseFp);
+    player.maxSt = 85 + save.stats.endurance * 15;
+    if (refill) {
+      player.hp = player.maxHp; player.fp = player.maxFp; player.st = player.maxSt;
+      player.flasks = player.maxFlasks; player.exhausted = false;
+      shrineBuff = { dmg: 1, rune: 1 };
+    } else {
+      player.hp = Math.min(player.hp, player.maxHp);
+      player.fp = Math.min(player.fp, player.maxFp);
+      player.st = Math.min(player.st, player.maxSt);
+    }
+  }
+  function walls(wy) {
+    const d = wy / DEPTH_SCALE;
+    const mod = ((d % 500) + 500) % 500;
+    if (d > 40 && (mod > 470 || mod < 30)) return { l: 16, r: W - 16 };
+    const sq = (Math.sin(wy * 0.002) * 0.5 + 0.5) * (W * 0.09);
+    const l = Math.max(16, W * 0.055 + sq + Math.sin(wy * 0.015) * 6);
+    const r = Math.min(W - 18, W - (W * 0.055 + sq + Math.cos(wy * 0.017) * 6));
+    return { l, r };
+  }
+  function vaelenDepth() {
+    if (save.defeated.includes("sovereign")) return 2000;
+    if (save.defeated.includes("vespera")) return 1500;
+    if (save.defeated.includes("krakoth")) return 1000;
+    if (save.defeated.includes("mirefin")) return 500;
+    return 0;
+  }
+  function vaelenPos() {
+    const vd = vaelenDepth();
+    const y = vd === 0 ? 78 : vd * DEPTH_SCALE + 40;
+    const b = walls(y);
+    return { x: b.l + 40, y, d: vd, memorial: vd === 2000 && save.vaelen.ending === "fallen" };
+  }
+
+  // ==================== WORLD GENERATION (TIDE-FREE) ====================
+  function buildWorld(toD) {
+    if (generatedTo === 0) vents.push({ depth: 0, x: W / 2, y: 65, lit: true });
+    for (let z = generatedTo; z < toD; z += 500) {
+      const zi = Math.floor(z / 500);
+      const bd = z + 500;
+      const sc = (1 + Math.min(4, zi) * 0.4) * (1 + save.ngPlus * 0.45);
+      vents.push({ depth: bd, x: W / 2, y: bd * DEPTH_SCALE + 26, lit: save.vents.includes(bd) });
+
+      streams.push({ x: W * 0.35, y: (z + 120) * DEPTH_SCALE, w: 38, h: 170 });
+      streams.push({ x: W * 0.65, y: (z + 360) * DEPTH_SCALE, w: 38, h: 170 });
+
+      const fy = (z + 250) * DEPTH_SCALE;
+      forks.push({ x: W / 2, y: fy, w: 46, h: 260 });
+      drops.push({ type: "pearl", x: W * 0.25, y: fy, r: 13 });
+      const eliteT = zi === 0 ? "brute" : zi === 1 ? "stalker" : zi === 2 ? "knight" : "sentinel";
+      enemies.push({
+        type: eliteT, elite: true, hx: W * 0.75, hy: fy - 10, x: W * 0.75, y: fy - 10,
+        vx: 40, hp: Math.round(82 * sc), maxHp: Math.round(82 * sc), poise: 0, maxPoise: 48,
+        stag: 0, flash: 0, r: 17, dmg: Math.round(16 * sc), runes: Math.round(90 * sc), aggro: false, alert: 0, dead: false, cd: 1.5
+      });
+      drops.push({ type: "shard", x: W * 0.75, y: fy + 50, amt: 1, r: 10 });
+
+      const zonePool = [
+        ["scout", "brute"],
+        ["eel", "stalker"],
+        ["wisp", "stalker"],
+        ["knight", "sentinel"]
+      ][Math.min(3, zi)];
+      [75, 145, 320, 415].forEach((off, i) => {
+        const y = (z + off) * DEPTH_SCALE;
+        const b = walls(y);
+        const x = b.l + 38 + ((i * 73) % Math.max(40, Math.floor(b.r - b.l - 76)));
+        const t = zonePool[i % zonePool.length];
+        const hp = Math.round((t === "sentinel" || t === "brute" ? 68 : 46) * sc);
+        enemies.push({
+          type: t, elite: i === 3, hx: x, hy: y, x, y, vx: (i % 2 ? -1 : 1) * 34,
+          hp, maxHp: hp, poise: 0, maxPoise: t === "sentinel" || t === "brute" ? 50 : 34,
+          stag: 0, flash: 0, r: 16, dmg: Math.round((t === "sentinel" ? 19 : 14) * sc),
+          runes: Math.round(45 * sc), aggro: false, alert: 0, dead: false, cd: 1.7
+        });
+      });
+
+      enemies.push({
+        type: "scarab", elite: true, hx: W * 0.4, hy: (z + 345) * DEPTH_SCALE, x: W * 0.4, y: (z + 345) * DEPTH_SCALE,
+        vx: 105, hp: 38, maxHp: 38, poise: 0, maxPoise: 99, stag: 0, flash: 0, r: 14, dmg: 0, runes: 160, aggro: false, alert: 0, dead: false
+      });
+
+      const sy = (z + 395) * DEPTH_SCALE;
+      shrines.push({ x: walls(sy).r - 36, y: sy, r: 24, done: false, kind: zi % 2 === 0 ? "fury" : "shards" });
+
+      const by = (z + 185) * DEPTH_SCALE;
+      barriers.push({ isBar: true, x: walls(by).l + 18, y: by, r: 21, hp: 48, flash: 0, special: null });
+
+      if (z === 0) {
+        if (!save.talismans.includes("pearl")) drops.push({ type: "relic", kind: "talisman", id: "pearl", label: "Crimson Amber Pearl", x: W * 0.55, y: 115 * DEPTH_SCALE, r: 18 });
+        if (!save.weapons.includes("moonveil")) drops.push({ type: "relic", kind: "weapon", id: "moonveil", label: "Moonveil Pincer", x: W * 0.45, y: 215 * DEPTH_SCALE, r: 18 });
+        if (!save.talismans.includes("charm")) drops.push({ type: "relic", kind: "talisman", id: "charm", label: "Viridian Current Charm", x: W * 0.6, y: 300 * DEPTH_SCALE, r: 18 });
+        if (!save.weapons.includes("staff")) drops.push({ type: "relic", kind: "weapon", id: "staff", label: "Glintstone Coral Staff", x: W * 0.5, y: 375 * DEPTH_SCALE, r: 18 });
+      }
+      if (z === 500 && !save.vaelen.hasAstrolabe && !save.vaelen.returned) {
+        const ay = 720 * DEPTH_SCALE;
+        barriers.push({ isBar: true, x: walls(ay).l + 20, y: ay, r: 24, hp: 60, flash: 0, special: "astrolabe" });
+      }
+    }
+    generatedTo = Math.max(generatedTo, toD);
+  }
+  function rebuildWorld() {
+    vents = []; enemies = []; barriers = []; forks = []; streams = []; shrines = []; drops = [];
+    projectiles = []; generatedTo = 0;
+    buildWorld(Math.max(2000, Math.ceil((depth + 600) / 500) * 500));
+  }
+
+  // ==================== INTERACTIVE VAELEN DIALOGUE ====================
+  function drawPortrait(cvs, spr) {
+    const g = cvs.getContext("2d");
+    g.clearRect(0, 0, cvs.width, cvs.height);
+    g.imageSmoothingEnabled = false;
+    if (!spr) return;
+    const s = Math.min((cvs.width - 4) / spr.width, (cvs.height - 4) / spr.height);
+    const dw = spr.width * s, dh = spr.height * s;
+    g.drawImage(spr, (cvs.width - dw) / 2, (cvs.height - dh) / 2, dw, dh);
+  }
+
+  function showDlgNode(text, choices) {
+    $("dlg-text").textContent = text;
+    const box = $("dlg-choices");
+    box.innerHTML = "";
+    if (choices && choices.length) {
+      $("dlg-hint").style.display = "none";
+      choices.forEach((ch) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dlg-opt" + (ch.leave ? " leave" : "");
+        b.textContent = ch.label;
+        b.addEventListener("click", () => {
+          audio.talk();
+          if (ch.leave) { $("dlg-box").classList.remove("show"); state = "playing"; }
+          else if (ch.onPick) ch.onPick();
+        });
+        box.appendChild(b);
+      });
+    } else {
+      $("dlg-hint").style.display = "block";
+    }
+  }
+
+  function showVaelenTopics(vd) {
+    const opts = [];
+    if (vd === 500 && save.vaelen.hasAstrolabe && !save.vaelen.returned) {
+      opts.push({
+        label: "🧭 Hand over the Tarnished Astrolabe",
+        onPick: () => {
+          save.vaelen.returned = true; save.shards += 4; save.runes += 750;
+          if (!save.talismans.includes("dew")) save.talismans.push("dew");
+          persist("🏮 +4 SHARDS · +750 RUNES · CERULEAN KELP DEW!");
+          audio.fanfare(); updateHUD();
+          showDlgNode("My astrolabe!! You actually pried it out of that barnacle wall! Here—take these Abyssal Shards, Runes, and my Cerulean Kelp Dew. You're the best dive-partner a crab could ask for.", [
+            { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+            { label: "Leave", leave: true }
+          ]);
+        }
+      });
+    }
+    if (save.eqTalismans.includes("crest")) {
+      opts.push({
+        label: "🩸 Show Recusant's Crimson Crest",
+        onPick: () => showDlgNode("Whoa—is that Recusant Vex's crest?! You stepped into the Crimson Alcove and walked back out with their trophy! Remind me never to get on your bad side, friend.", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+    }
+
+    if (vd === 0) {
+      opts.push({
+        label: "⚔️ Any advice for Mire-Fin at 500m?",
+        onPick: () => showDlgNode("Mire-Fin loves a fake-out! When its lure twitches and glints, hold your nerve for half a beat before dashing—early dodges get caught. Also, try holding ATK with a melee weapon to charge a heavy cleave!", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+      opts.push({
+        label: "🌊 Why did the ocean currents stop?",
+        onPick: () => showDlgNode("Long ago, the Sunken Sovereign at 2,000m froze the great tides in grief. Without the tide dragging you along, at least we can explore at our own pace—swim up, backtrack, smash alcoves!", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+      opts.push({
+        label: "😄 How are you holding up out here?",
+        onPick: () => showDlgNode("Honestly? My shell's cozy, my lantern's warm, and the company just got way better. Whenever you light a Vent deeper down, I'll scuttle ahead and meet you there!", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+    } else if (vd === 500) {
+      opts.push({
+        label: "🐙 How do I handle Krakoth at 1,000m?",
+        onPick: () => showDlgNode("Krakoth floods the hull graveyard with ink and sweeps wide! Watch the rhythm, dash through for an Abyssal Counter, and punish with a charged heavy swing when it pauses.", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+      opts.push({
+        label: "🧭 Did you lose something in the wreckage?",
+        onPick: () => showDlgNode(save.vaelen.returned ? "Thanks again for bringing back my Astrolabe! My depth charts are crisp as ever." : "Heh, guilty. I dropped my Tarnished Astrolabe behind a golden barnacle barrier along the left wall around 720m. If you smash it open, I'll make it worth your while!", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+    } else if (vd === 1000) {
+      opts.push({
+        label: "🩸 Heard any rumors about a Crimson Rift?",
+        onPick: () => showDlgNode("Keep your eyes on the right wall around 1,250m! There's a glowing crimson tear—completely optional, mind you. A phantom krill named Recusant Vex guards it, and they fight dirty.", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+      opts.push({
+        label: "⚔️ Tips for Vespera at 1,500m?",
+        onPick: () => showDlgNode("Vespera is pure speed. Don't mash ATK or you'll run out of stamina mid-flurry. Bait her dash, time your i-frames, and let her overextend!", [
+          { label: "Ask something else", onPick: () => showVaelenTopics(vd) },
+          { label: "Leave", leave: true }
+        ])
+      });
+    } else if (vd === 1500) {
+      opts.push({
+        label: "👑 What waits at 2,000m?",
+        onPick: () => showDlgNode("The Sunken Sovereign—the ancient monarch who stilled the trench. Listen: when you cross into that throne room, I'm coming in with you. My lantern can chip their poise while you press the attack!", [
+          { label: "I'm glad you're coming, Vaelen.", onPick: () => showDlgNode("Wouldn't miss it for all the runes in the ocean! Rest up, smith your favorite blade to +5, and let's go finish this map together.", [{ label: "Leave", leave: true }]) },
+          { label: "Stay safe—I've got this.", onPick: () => showDlgNode("Hah! Brave as ever. Still, two shells are tougher than one—see you inside the Throne!", [{ label: "Leave", leave: true }]) }
+        ])
+      });
+    } else {
+      opts.push({
+        label: "🏆 We actually did it, Vaelen!",
+        onPick: () => showDlgNode("You didn't just beat the Sovereign—you stepped right into that surge to pull me clear. That ★ HERO title is earned a thousand times over, my friend!", [
+          { label: "What's next for your map?", onPick: () => showDlgNode("Endless Ossuary lies below 2,000m, or you can start Deep Dive+ (NG+) at the Vent whenever you want. Wherever you swim, I'll keep the lantern lit!", [{ label: "Leave", leave: true }]) },
+          { label: "Leave", leave: true }
+        ])
+      });
+    }
+    opts.push({ label: "Leave", leave: true });
+    showDlgNode("What's on your mind, friend?", opts);
+  }
+
+  function openDialogue() {
+    recordCodex("vaelen", false);
+    state = "dialogue";
+    const vp = vaelenPos();
+    audio.talk();
+    drawPortrait($("dlg-portrait"), vp.memorial ? SPR.lantern : SPR.vaelen);
+    if (vp.memorial) {
+      $("dlg-name").textContent = "VAELEN'S BRASS LANTERN";
+      showDlgNode("The little brass lantern flickers peacefully beside the fractured throne. Vaelen spent his final strength shattering the Sovereign's surge so you could survive.", [
+        { label: "Pay respects & Leave", leave: true }
+      ]);
+    } else {
+      $("dlg-name").textContent = "VAELEN, THE SUNKEN CARTOGRAPHER";
+      const greetings = {
+        0: "Hey there, friend! I'm Vaelen. Welcome to the Still Trench—no tides rushing you here, so take a breather and chat!",
+        500: "Whoa, you actually felled Mire-Fin! Pull up a coral stool—Twilight Wreckage is spooky, so I'm glad to see a friendly face.",
+        1000: "Through Krakoth's ink storm already?! You're making my cartography look easy. Midnight Caldera gets intense ahead.",
+        1500: "The Hadal Throne... we're right at the doorstep of 2,000m. My shell's rattling a little, I won't lie, but I've got your back!",
+        2000: "Still breathing, still smiling, and standing beside the ★ HERO of the Trench! Best day of my whole life."
+      };
+      showDlgNode(greetings[vp.d] || greetings[0], [
+        { label: "💬 Talk with Vaelen", onPick: () => showVaelenTopics(vp.d) },
+        { label: "Leave", leave: true }
+      ]);
+    }
+    $("dlg-box").classList.add("show");
+  }
+
+  // ==================== UI & HUD UPDATES ====================
+  function updateMiniMap() {
+    const maxD = Math.max(2000, Math.ceil((depth + 200) / 500) * 500);
+    $("mm-player").style.top = `${Math.min(100, Math.max(0, (depth / maxD) * 100))}%`;
+    let h = "";
+    save.vents.forEach((vd) => { h += `<div class="mm-dot mm-vent" style="top:${Math.min(98, (vd / maxD) * 100)}%;"></div>`; });
+    [500, 1000, 1500, 2000].forEach((bd, idx) => {
+      const id = ["mirefin", "krakoth", "vespera", "sovereign"][idx];
+      const dead = save.defeated.includes(id);
+      h += `<div class="mm-dot" style="top:${Math.min(98, (bd / maxD) * 100)}%;opacity:${dead ? 0.4 : 1};">${dead ? "✓" : "💀"}</div>`;
+    });
+    if (save.bloodstain) h += `<div class="mm-dot mm-blood" style="top:${Math.min(98, (save.bloodstain.d / maxD) * 100)}%;"></div>`;
+    if (save.riftFound) h += `<div class="mm-dot mm-rift" style="top:${Math.min(98, (1250 / maxD) * 100)}%;"></div>`;
+    $("mm-marks").innerHTML = h;
+  }
+
+  function updateHUD() {
+    $("hp-fill").style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    $("fp-fill").style.width = `${Math.max(0, (player.fp / player.maxFp) * 100)}%`;
+    $("st-fill").style.width = `${Math.max(0, (player.st / player.maxSt) * 100)}%`;
+    $("st-fill").classList.toggle("exhausted", player.exhausted);
+    $("hud-lvl").textContent = `LV.${getLvl()}`;
+    $("hud-ng").textContent = `NG+${save.ngPlus}`;
+    $("hud-ng").classList.toggle("show", save.ngPlus > 0);
+    $("hud-hero").classList.toggle("show", !!save.hero);
+    $("hud-zone").textContent = inAlcove ? "CRIMSON ALCOVE" : BIOMES[getZone(depth)].name;
+    $("hud-depth").textContent = `${Math.floor(depth)}m`;
+    $("hud-runes").textContent = save.runes;
+    $("hud-shards").textContent = save.shards;
+    $("flask-cnt").textContent = player.flasks;
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    const wl = save.wLv[w.id] || 0;
+    $("atk-icon").textContent = w.icon;
+    $("atk-lbl").textContent = wl ? `ATK+${wl}` : "ATK";
+    $("btn-ash").classList.toggle("dim", player.fp < w.fp);
+    $("btn-bgm").classList.toggle("muted", audio.bgmMuted);
+    $("btn-sfx").classList.toggle("muted", audio.sfxMuted);
+
+    const target = inAlcove ? vex : (bossActive ? boss : null);
+    $("boss-hud").classList.toggle("on", !!target);
+    if (target) {
+      $("boss-name").textContent = target.name;
+      $("boss-hp-fill").style.width = `${Math.max(0, (target.hp / target.maxHp) * 100)}%`;
+      $("boss-poise-fill").style.width = `${Math.min(100, (target.poise / target.maxPoise) * 100)}%`;
+    }
+    updateMiniMap();
+  }
+
+  function renderTitle() {
+    drawPortrait($("title-krill"), SPR.krill0);
+    const has = save.hasDive || save.bestDepth > 0 || save.bossesFelled > 0 || save.runes > 0 || save.ngPlus > 0;
+    $("sd-card").classList.toggle("hidden", !has);
+    $("title-desc").classList.toggle("hidden", has);
+    $("btn-continue").classList.toggle("hidden", !has);
+    $("btn-new-dive").className = has ? "cta-ghost" : "cta";
+    if (has) {
+      $("sd-ng").textContent = save.ngPlus > 0 ? `NG+${save.ngPlus}` : "";
+      $("sd-hero").classList.toggle("show", !!save.hero);
+      $("sd-lvl").textContent = `LV.${getLvl()}`;
+      $("sd-depth").textContent = `${Math.floor(save.depth)}m`;
+      $("sd-bosses").textContent = `${save.bossesFelled}`;
+      $("sd-runes").textContent = `◈ ${save.runes}`;
+      $("sd-shards").textContent = `◆ ${save.shards}`;
+    }
+  }
+
+  function hideAllDrawers() {
+    ["title-overlay", "confirm-overlay", "inv-overlay", "vent-overlay", "death-overlay", "victory-overlay", "choice-overlay"].forEach((id) => $(id).classList.add("hidden"));
+    $("dlg-box").classList.remove("show");
+  }
+
+  function launchDive(mode) {
+    audio.unlock();
+    if (mode === "new") {
+      save = defaultSave(); save.hasDive = true; depth = 0; recalc(true);
+    } else if (mode === "ng") {
+      save.ngPlus++; save.depth = 0; save.safeVent = 0; save.defeated = []; save.vaelen.ending = null; save.vexDead = false;
+      depth = 0; recalc(true);
+    } else if (mode === "rise") {
+      depth = save.safeVent || 0; recalc(true);
+    } else {
+      depth = save.depth || 0; recalc(false);
+      player.hp = Math.max(Math.round(player.maxHp * 0.3), save.hp || player.maxHp);
+      player.fp = Math.min(player.maxFp, save.fp ?? player.maxFp);
+      player.flasks = save.flasks ?? player.maxFlasks;
+    }
+    inAlcove = false; vex = null; portal = null; bossActive = false; boss = null; vaelenAlly = null; pendingEnd = null;
+    player.x = W / 2; player.y = depth === 0 ? 75 : depth * DEPTH_SCALE + 35;
+    camY = Math.max(0, player.y - H * 0.44); lookY = 0;
+    player.vx = 0; player.vy = 0; player.invuln = 1.4; player.atkState = "idle";
+    player.charging = false; player.chargeHold = 0; player.chargePct = 0; player.chargeFull = false;
+    rebuildWorld();
+    hideAllDrawers();
+    state = "playing";
+    audio.setTrack(`zone_${getZone(depth)}`);
+    persist(mode === "ng" ? `🔥 DEEP DIVE+ (NG+${save.ngPlus}) STARTED` : null);
+    updateHUD();
+    showBanner(BIOMES[getZone(depth)].name, mode === "ng" ? `NG+${save.ngPlus}` : "THE STILL TRENCH", BIOMES[getZone(depth)].accent, 1800);
+  }
+
+  // ==================== BAG (4 TABS: WEAPONS, TALISMANS, CODEX, SAVE) ====================
+  function openBag(fromVent) {
+    if (state !== "playing" && state !== "vent") return;
+    invFromVent = fromVent; state = "paused";
+    $("vent-overlay").classList.add("hidden");
+    renderBag(); $("inv-overlay").classList.remove("hidden");
+  }
+  function renderBag() {
+    $("inv-sub").textContent = `LV.${getLvl()}${save.hero ? " · ★ HERO" : ""} · ◈ ${save.runes} · ◆ ${save.shards}`;
+    document.querySelectorAll("#inv-overlay .tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === invTab));
+    const b = $("inv-body"); b.innerHTML = "";
+    if (invTab === "weapons") {
+      Object.values(WEAPONS).forEach((w) => {
+        const own = save.weapons.includes(w.id), eq = save.eqWeapon === w.id, lv = save.wLv[w.id] || 0;
+        const c = document.createElement("div");
+        c.className = `card ${eq ? "eq" : ""} ${!own ? "lock" : ""}`;
+        c.innerHTML = `<div><div class="ct">${own ? `${w.icon} ${w.name}${lv ? ` +${lv}` : ""}` : "??? (LOCKED)"}</div><div class="cm">DMG ${Math.round(w.dmg * (1 + lv * 0.18))} · ${w.melee ? "HOLD ATK: CHARGE HEAVY" : "RANGED CASTER"}</div><div class="cl">Ash of the Abyss: ${w.ash} (${w.fp} FP)</div></div><button class="sbtn" ${!own ? "disabled" : ""}>${eq ? "ACTIVE" : "EQUIP"}</button>`;
+        if (own) c.querySelector("button").addEventListener("click", () => { save.eqWeapon = w.id; persist(); updateHUD(); renderBag(); });
+        b.appendChild(c);
+      });
+    } else if (invTab === "talismans") {
+      const hdr = document.createElement("div");
+      hdr.style.cssText = "font-size:9.5px;color:#f2cc73;font-weight:700;padding:0 2px;";
+      hdr.textContent = `EQUIPPED SLOTS: ${save.eqTalismans.length} / 2`;
+      b.appendChild(hdr);
+      Object.values(TALISMANS).forEach((t) => {
+        const own = save.talismans.includes(t.id), eq = save.eqTalismans.includes(t.id);
+        const c = document.createElement("div");
+        c.className = `card ${eq ? "eq" : ""} ${!own ? "lock" : ""}`;
+        c.innerHTML = `<div><div class="ct">${own ? `🧿 ${t.name}` : "??? (LOCKED)"}</div><div class="cm">${t.eff}</div><div class="cl">${t.lore}</div></div><button class="sbtn" ${!own ? "disabled" : ""}>${eq ? "UNEQUIP" : "EQUIP"}</button>`;
+        if (own) c.querySelector("button").addEventListener("click", () => {
+          if (eq) save.eqTalismans = save.eqTalismans.filter((i) => i !== t.id);
+          else { if (save.eqTalismans.length >= 2) save.eqTalismans.shift(); save.eqTalismans.push(t.id); }
+          recalc(false); persist(); updateHUD(); renderBag();
+        });
+        b.appendChild(c);
+      });
+    } else if (invTab === "codex") {
+      CODEX.forEach((e) => {
+        const r = save.codex[e.id], seen = !!(r && r.seen);
+        const c = document.createElement("div");
+        c.className = `card ${!seen ? "lock" : ""}`;
+        c.innerHTML = `<canvas class="codex-p" width="44" height="44"></canvas><div style="flex:1;"><div class="ct">${seen ? e.name : "???"}</div><div class="cm">${e.cat}${r ? ` · KILLED: ${r.kills}` : ""}</div><div class="cl">${seen ? e.lore : "Discover in the trench."}</div></div>`;
+        if (seen && SPR[e.spr]) drawPortrait(c.querySelector("canvas"), SPR[e.spr]);
+        b.appendChild(c);
+      });
+    } else {
+      const w = document.createElement("div");
+      w.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      w.innerHTML = `
+        <div class="save-card">
+          <div style="font-size:10px;color:#f2cc73;font-weight:800;">STATUS: LV.${getLvl()}${save.hero ? " · ★ HERO" : ""}${save.ngPlus ? ` · NG+${save.ngPlus}` : ""}</div>
+          <div style="font-size:9px;color:#94a3b8;margin-top:3px;">Depth: ${Math.floor(depth)}m · Bosses Felled: ${save.bossesFelled}</div>
+        </div>
+        <button id="b-save-now" class="cta" type="button">💾 SAVE DIVE NOW</button>
+        <button id="b-share" class="cta-ghost" type="button">📋 SHARE BUILD RECEIPT</button>
+        <button id="b-exp" class="cta-ghost" type="button">📤 COPY BACKUP CODE</button>
+        <input id="b-imp-in" class="code-in" placeholder="Paste Base64 backup code...">
+        <button id="b-imp" class="cta-ghost" type="button">📥 IMPORT BACKUP CODE</button>
+      `;
+      b.appendChild(w);
+      w.querySelector("#b-save-now").addEventListener("click", () => persist("💾 DIVE SAVED!"));
+      w.querySelector("#b-share").addEventListener("click", shareBuild);
+      w.querySelector("#b-exp").addEventListener("click", () => {
+        persist();
+        try { copyText(btoa(unescape(encodeURIComponent(JSON.stringify(save)))), "📋 BACKUP CODE COPIED!"); } catch (e) {}
+      });
+      w.querySelector("#b-imp").addEventListener("click", () => {
+        try {
+          const val = w.querySelector("#b-imp-in").value.trim();
+          const dec = JSON.parse(decodeURIComponent(escape(atob(val))));
+          if (!dec || !dec.stats) throw new Error();
+          save = migrateSave(dec); persist("📥 BACKUP IMPORTED!");
+          launchDive("continue");
+        } catch (e) { showToast("❌ INVALID CODE"); }
+      });
+    }
+  }
+
+  // ==================== VENT DRAWER ====================
+  function openVent(vObj) {
+    state = "vent"; recalc(true);
+    const vd = vObj ? vObj.depth : Math.floor(depth / 500) * 500;
+    if (!save.vents.includes(vd)) { save.vents.push(vd); save.vents.sort((a, b) => a - b); }
+    save.safeVent = vd;
+    enemies.forEach((e) => { e.dead = false; e.hp = e.maxHp; e.poise = 0; e.stag = 0; e.x = e.hx; e.y = e.hy; e.aggro = false; });
+    persist(`💾 RESTED AT ${vd}m VENT`);
+    audio.heal(); updateHUD(); renderVent();
+    $("vent-overlay").classList.remove("hidden");
+  }
+  function renderVent() {
+    $("v-runes").textContent = save.runes;
+    $("v-shards").textContent = save.shards;
+    document.querySelectorAll("#vent-overlay .tab").forEach((t) => t.classList.toggle("active", t.dataset.vtab === ventTab));
+    const b = $("vent-body"); b.innerHTML = "";
+    if (ventTab === "level") {
+      const cost = getCost();
+      [["vigor", "Vigor", "+22 Max HP"], ["endurance", "Endurance", "+15 Stamina"], ["mind", "Mind", "+16 Max FP"], ["might", "Might", "+16% DMG"]].forEach(([k, n, d]) => {
+        const c = document.createElement("div"); c.className = "card";
+        c.innerHTML = `<div><div class="ct">${n} <span style="color:#f2cc73;">LV.${save.stats[k]}</span></div><div class="cm">${d} · Cost ◈ ${cost}</div></div><button class="sbtn" ${save.runes < cost ? "disabled" : ""}>+ LVL</button>`;
+        c.querySelector("button").addEventListener("click", () => {
+          const cst = getCost();
+          if (save.runes >= cst) { save.runes -= cst; save.stats[k]++; recalc(true); persist(); audio.poise(); updateHUD(); renderVent(); }
+        });
+        b.appendChild(c);
+      });
+    } else if (ventTab === "smith") {
+      save.weapons.forEach((id) => {
+        const w = WEAPONS[id]; if (!w) return;
+        const lv = save.wLv[id] || 0, max = lv >= 5, sc = lv + 1, rc = 100 + lv * 100;
+        const can = !max && save.shards >= sc && save.runes >= rc;
+        const c = document.createElement("div"); c.className = "card";
+        c.innerHTML = `<div><div class="ct">${w.icon} ${w.name} +${lv}</div><div class="cm">${max ? "MAX (+5 GOLDEN AURA)" : `◆ ${sc} Shards · ◈ ${rc} Runes`}</div></div><button class="sbtn" ${!can ? "disabled" : ""}>${max ? "MAX" : `SMITH +${lv + 1}`}</button>`;
+        if (!max) c.querySelector("button").addEventListener("click", () => {
+          if (save.shards >= sc && save.runes >= rc) {
+            save.shards -= sc; save.runes -= rc; save.wLv[id] = lv + 1;
+            persist(`🔨 ${w.name} +${lv + 1}!`); audio.poise(); updateHUD(); renderVent();
+          }
+        });
+        b.appendChild(c);
+      });
+    } else if (ventTab === "map") {
+      const maxD = Math.max(2000, ...save.vents);
+      for (let vd = 0; vd <= maxD; vd += 500) {
+        const ok = save.vents.includes(vd), here = Math.abs(depth - vd) < 80;
+        const c = document.createElement("div"); c.className = `card ${here ? "eq" : ""} ${!ok ? "lock" : ""}`;
+        c.innerHTML = `<div><div class="ct">${vd}m · ${BIOMES[getZone(vd)].name}</div><div class="cm">${ok ? (here ? "CURRENT VENT" : "DISCOVERED") : "UNDISCOVERED"}</div></div><button class="sbtn" ${(!ok || here) ? "disabled" : ""}>${here ? "HERE" : ok ? "TRAVEL" : "LOCKED"}</button>`;
+        if (ok && !here) c.querySelector("button").addEventListener("click", () => {
+          depth = vd; player.x = W / 2; player.y = vd === 0 ? 75 : vd * DEPTH_SCALE + 35;
+          camY = Math.max(0, player.y - H * 0.44); save.safeVent = vd;
+          bossActive = false; boss = null; recalc(true); rebuildWorld();
+          $("vent-overlay").classList.add("hidden"); state = "playing";
+          persist(`⚡ TRAVELED TO ${vd}m`); updateHUD();
+        });
+        b.appendChild(c);
+      }
+    } else {
+      const ok = save.defeated.includes("sovereign");
+      const c = document.createElement("div"); c.className = "save-card";
+      if (ok) {
+        c.innerHTML = `<div style="font-weight:800;color:#f2cc73;">🔥 DEEP DIVE+ (NG+${save.ngPlus + 1})</div><p style="font-size:10px;color:#cbd5e1;">Keep all gear, levels, titles &amp; codex. Restart at 0m with tougher foes &amp; +50% Runes per cycle.</p><button id="b-ng" class="cta" type="button">BEGIN NG+${save.ngPlus + 1}</button>`;
+        c.querySelector("#b-ng").addEventListener("click", () => launchDive("ng"));
+      } else {
+        c.innerHTML = `<div style="font-weight:800;color:#94a3b8;">🔒 LOCKED</div><p style="font-size:10px;color:#94a3b8;">Defeat The Sunken Sovereign at 2,000m to unlock Deep Dive+ (NG+).</p>`;
+      }
+      b.appendChild(c);
+    }
+  }
+
+  // ==================== COMBAT, BOSSES & CRIMSON ALCOVE ====================
+  function spawnP(x, y, col, n = 10, spd = 120) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, s = 20 + Math.random() * spd;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.45, max: 0.45, col, sz: 3 });
+    }
+  }
+  function addTxt(x, y, t, col = "#fff") { floats.push({ x, y, t, col, life: 0.85, max: 0.85 }); }
+  function shake(t, m) { shakeT = Math.max(shakeT, t); shakeM = Math.max(shakeM, m); }
+
+  function smartAim() {
+    const tList = inAlcove ? (vex ? [vex] : []) : [...enemies.filter((e) => !e.dead), ...barriers, ...(bossActive && boss ? [boss] : [])];
+    let best = null, bd = 280;
+    for (const t of tList) {
+      const d = Math.hypot(t.x - player.x, t.y - player.y);
+      if (d < bd) { bd = d; best = t; }
+    }
+    if (best) {
+      const l = Math.hypot(best.x - player.x, best.y - player.y) || 1;
+      return { x: (best.x - player.x) / l, y: (best.y - player.y) / l };
+    }
+    return { x: player.ax, y: player.ay };
+  }
+
+  function dmgTarget(t, raw, poise, isSkill) {
+    if (t.isBar) {
+      t.hp -= Math.round(raw * getMight()); t.flash = 0.1; audio.hit(); spawnP(t.x, t.y, "#f2cc73", 8, 100);
+      if (t.hp <= 0) {
+        if (t.special === "astrolabe") {
+          save.vaelen.hasAstrolabe = true; persist("🧭 TARNISHED ASTROLABE FOUND!");
+          showBanner("KEY ITEM", "TARNISHED ASTROLABE — RETURN TO VAELEN", "#fed7aa", 2500);
+        } else {
+          drops.push({ type: "rune", x: t.x, y: t.y, amt: Math.round(80 * getRuneMult()), r: 10 });
+          drops.push({ type: "shard", x: t.x + 12, y: t.y, amt: 1, r: 10 });
+        }
+      }
+      return;
+    }
+    let m = getMight();
+    const hasCrest = save.eqTalismans.includes("crest");
+    let tag = "";
+    if (player.counterReady) { m *= hasCrest ? 2.0 : 1.6; player.counterReady = false; tag = " COUNTER!"; }
+    if (player.heavy && !isSkill && hasCrest) m *= 1.25;
+    if (t.stag > 0) { m *= 1.75; tag = " CRIT!"; }
+    const d = Math.round(raw * m);
+    t.hp -= d; t.flash = 0.1; t.poise = (t.poise || 0) + poise;
+    audio.hit(); vib(player.heavy ? 26 : 10);
+    if (player.heavy && !isSkill) hitStop = 0.08;
+    if (t.poise >= t.maxPoise && t.stag <= 0) {
+      t.poise = 0; t.stag = 2.4; audio.poise(); shake(0.2, 7); addTxt(t.x, t.y - 22, "POISE BREAK!", "#f2cc73");
+    }
+    addTxt(t.x, t.y - 12, `${d}${tag}`, tag ? "#f2cc73" : "#fff");
+    spawnP(t.x, t.y, tag ? "#f2cc73" : "#38bdf8", 6, 100);
+  }
+
+  function hurtPlayer(amt) {
+    if (state !== "playing") return;
+    if (player.perfectT > 0) {
+      player.perfectT = 0; player.counterReady = true; player.exhausted = false;
+      player.st = Math.min(player.maxSt, player.st + Math.round(player.maxSt * 0.35));
+      hitStop = 0.12; audio.counter(); vib([20, 15, 30]);
+      addTxt(player.x, player.y - 24, "ABYSSAL COUNTER!", "#38bdf8");
+      const fl = $("counter-flash"); fl.classList.add("on"); setTimeout(() => fl.classList.remove("on"), 170);
+      return;
+    }
+    if (player.invuln > 0) return;
+    player.hp -= amt; player.invuln = 0.72; audio.hit(); vib(40); shake(0.22, 8);
+    spawnP(player.x, player.y, "#ef4444", 12, 140); addTxt(player.x, player.y - 16, `-${amt}`, "#ef4444");
+    if (player.hp <= 0) { player.hp = 0; die(); }
+  }
+
+  function die() {
+    state = "dead"; audio.roar();
+    const lost = save.runes;
+    const dd = inAlcove ? 1250 : Math.max(20, Math.floor(depth));
+    if (lost > 0) { save.bloodstain = { d: dd, x: inAlcove ? walls(dd * DEPTH_SCALE).r - 40 : player.x, r: lost }; save.runes = 0; }
+    inAlcove = false; vex = null; portal = null;
+    save.depth = save.safeVent || 0; persist();
+    $("d-depth").textContent = `${dd}m`; $("d-runes").textContent = `◈ ${lost}`;
+    $("death-sub").textContent = lost > 0 ? `BLOODSTAIN AT ${dd}m` : "SIGNAL LOST";
+    $("death-overlay").classList.remove("hidden");
+  }
+
+  function startAtk(heavy) {
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    const sc = heavy ? Math.round(w.stam * 1.5) : w.stam;
+    if (player.exhausted || player.st < sc) { addTxt(player.x, player.y - 20, "LOW STAMINA", "#f97316"); return; }
+    if (!w.melee && player.fp < w.fp) { addTxt(player.x, player.y - 20, "LOW FP", "#38bdf8"); return; }
+    player.st = Math.max(0, player.st - sc);
+    if (player.st <= 0) player.exhausted = true;
+    player.stDelay = heavy ? 0.8 : 0.6;
+    if (!w.melee) player.fp -= w.fp;
+    const a = smartAim(); player.ax = a.x; player.ay = a.y; player.swingAng = Math.atan2(a.y, a.x);
+    player.heavy = heavy; player.atkState = "wind"; player.atkT = heavy ? 0.08 : w.wind; player.hitSet.clear();
+    if (heavy) { player.vx = a.x * 320; player.vy = a.y * 320; audio.heavy(); spawnP(player.x, player.y, "#f2cc73", 12, 140); }
+  }
+
+  function doDash() {
+    if (player.exhausted || player.st < 22) return;
+    player.charging = false; player.chargeHold = 0; player.chargePct = 0; player.chargeFull = false;
+    player.atkState = "idle"; player.heavy = false;
+    player.st = Math.max(0, player.st - 22); if (player.st <= 0) player.exhausted = true;
+    player.stDelay = 0.6; player.dashT = 0.22; player.invuln = 0.36; player.perfectT = 0.18;
+    const l = Math.hypot(player.vx, player.vy);
+    if (l > 16) { player.dashX = player.vx / l; player.dashY = player.vy / l; }
+    else { player.dashX = player.ax; player.dashY = player.ay; }
+    audio.dash(); vib(12); spawnP(player.x, player.y, "#38bdf8", 7, 90);
+  }
+
+  function doAsh() {
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    if (player.fp < w.fp) { addTxt(player.x, player.y - 20, "LOW FP", "#38bdf8"); return; }
+    player.fp -= w.fp; player.atkState = "rec"; player.atkT = 0.3;
+    const upg = 1 + (save.wLv[w.id] || 0) * 0.18;
+    const a = smartAim(); player.ax = a.x; player.ay = a.y;
+    const ts = inAlcove ? (vex ? [vex] : []) : [...enemies.filter((e) => !e.dead), ...barriers, ...(bossActive && boss ? [boss] : [])];
+    audio.slash(true); vib(20);
+    if (w.id === "staff" || w.id === "moonveil") {
+      projectiles.push({ from: "p", x: player.x + a.x * 16, y: player.y + a.y * 16, vx: a.x * 420, vy: a.y * 420, r: 16, dmg: Math.round(58 * upg), poise: 34, life: 0.9, col: "#38bdf8" });
+    } else {
+      spawnP(player.x, player.y, w.col, 20, 180);
+      addTxt(player.x, player.y - 22, w.ash.toUpperCase(), "#f2cc73");
+      ts.forEach((t) => {
+        if (Math.hypot(t.x - player.x, t.y - player.y) < 135 + t.r) dmgTarget(t, Math.round(62 * upg), 50, true);
+      });
+    }
+  }
+
+  function queue(act) {
+    if (state !== "playing") return;
+    if (act === "dash") { if (player.dashT <= 0) doDash(); else { player.buf = "dash"; player.bufT = 0.16; } }
+    else if (act === "atk") { if (player.atkState === "idle" && player.dashT <= 0) startAtk(false); }
+    else if (act === "ash") { if (player.atkState === "idle" && player.dashT <= 0) doAsh(); }
+  }
+
+  function spawnBoss(bd) {
+    const idx = ((bd / 500 - 1) % 4 + 4) % 4;
+    const isEnd = bd > 2000;
+    const sc = (1 + (bd / 500 - 1) * 0.35) * (1 + save.ngPlus * 0.45);
+    const defs = [
+      { id: "mirefin",   name: isEnd ? `ASCENDED MIRE-FIN (${bd}m)` : "MIRE-FIN, THE FELL ANGLER",   hp: 650, col: "#a855f7", drop: "greatsword" },
+      { id: "krakoth",   name: isEnd ? `ASCENDED KRAKOTH (${bd}m)`  : "KRAKOTH, SCOURGE OF THE INK", hp: 900, col: "#e11d48", drop: "scythe" },
+      { id: "vespera",   name: isEnd ? `ASCENDED VESPERA (${bd}m)`  : "VESPERA, BLADE OF THE TRENCH",hp: 1100,col: "#fda4af", drop: "blossom" },
+      { id: "sovereign", name: isEnd ? `ASCENDED SOVEREIGN (${bd}m)`: "THE SUNKEN SOVEREIGN",        hp: 1500,col: "#f2cc73", drop: null }
+    ];
+    const d = defs[idx];
+    recordCodex(d.id, false);
+    arenaTop = (bd - 22) * DEPTH_SCALE;
+    arenaBot = (bd + 22) * DEPTH_SCALE;
+    boss = {
+      id: d.id, name: d.name, col: d.col, drop: d.drop, depth: bd,
+      x: W / 2, y: bd * DEPTH_SCALE - 90, hp: Math.round(d.hp * sc), maxHp: Math.round(d.hp * sc),
+      poise: 0, maxPoise: Math.round(130 * sc), stag: 0, flash: 0, r: 30,
+      t: 1.0, p2: false, choiceDone: false
+    };
+    bossActive = true;
+    vaelenAlly = (d.id === "sovereign" && !isEnd) ? { x: W / 2 - 70, y: bd * DEPTH_SCALE + 60, cd: 1.8 } : null;
+    audio.setTrack(d.id === "sovereign" ? "sovereign" : "boss"); audio.roar(); vib([40, 30, 60]);
+    showBanner(d.name, vaelenAlly ? "VAELEN FIGHTS BESIDE YOU!" : "FOG WALLS SEALED", d.col, 2400);
+  }
+
+  function enterAlcove() {
+    alcoveRet = { x: player.x, y: player.y, camY };
+    inAlcove = true; projectiles = [];
+    player.x = W / 2; player.y = H * 0.72; camY = 0; player.invuln = 1.0;
+    if (!save.vexDead) {
+      recordCodex("vex", false);
+      const hp = Math.round(900 * (1 + save.ngPlus * 0.45));
+      vex = { id: "vex", name: "RECUSANT VEX", x: W / 2, y: H * 0.28, hp, maxHp: hp, poise: 0, maxPoise: 120, stag: 0, flash: 0, r: 16, t: 1.0, dir: 1, flasks: 1, ghosts: [] };
+      portal = null; audio.setTrack("vex"); audio.roar();
+      showBanner("INVADED BY RECUSANT VEX", "THE CRIMSON ALCOVE", "#e11d48", 2400);
+    } else {
+      vex = null; portal = { x: W / 2, y: H * 0.45, r: 28 };
+      showBanner("THE CRIMSON ALCOVE", "CLEARED SANCTUM", "#fda4af", 1600);
+    }
+    updateHUD();
+  }
+
+  // ==================== UPDATE LOOP ====================
+  function update(dt) {
+    timeNow += dt;
+    if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+    if (state !== "playing") return;
+    if (hitStop > 0) { hitStop -= dt; return; }
+
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    if (atkHeld && w.melee && player.atkState === "idle" && player.dashT <= 0) {
+      player.chargeHold += dt;
+      if (player.chargeHold >= 0.14) {
+        player.charging = true;
+        player.chargePct = Math.min(1, (player.chargeHold - 0.14) / w.charge);
+        if (player.chargePct >= 1 && !player.chargeFull) {
+          player.chargeFull = true; audio.chargeReady(); vib(16);
+          spawnP(player.x, player.y, "#fef08a", 10, 90);
+        }
+      }
+    }
+
+    if (player.invuln > 0) player.invuln -= dt;
+    if (player.perfectT > 0) player.perfectT -= dt;
+    if (player.bufT > 0) { player.bufT -= dt; if (player.bufT <= 0) player.buf = null; }
+    if (player.stDelay > 0) player.stDelay -= dt;
+    else {
+      player.st = Math.min(player.maxSt, player.st + getStamRegen() * dt);
+      if (player.exhausted && player.st >= player.maxSt * 0.22) player.exhausted = false;
+    }
+    player.fp = Math.min(player.maxFp, player.fp + (save.eqTalismans.includes("dew") ? 2.2 : 1.4) * dt);
+
+    // Weapon FSM
+    if (player.atkState !== "idle") {
+      player.atkT -= dt;
+      if (player.atkState === "act" && w.melee) {
+        const upg = 1 + (save.wLv[w.id] || 0) * 0.18;
+        const rng = player.heavy ? w.range * 1.2 : w.range;
+        const ts = inAlcove ? (vex ? [vex] : []) : [...enemies.filter((e) => !e.dead), ...barriers, ...(bossActive && boss ? [boss] : [])];
+        ts.forEach((t) => {
+          if (player.hitSet.has(t)) return;
+          if (Math.hypot(t.x - player.x, t.y - player.y) <= rng + t.r) {
+            player.hitSet.add(t);
+            dmgTarget(t, Math.round(w.dmg * upg * (player.heavy ? 1.85 : 1)), Math.round(w.poise * (player.heavy ? 2.2 : 1)), false);
+          }
+        });
+      }
+      if (player.atkT <= 0) {
+        if (player.atkState === "wind") {
+          player.atkState = "act"; player.atkT = w.act;
+          if (!w.melee) {
+            audio.slash(false);
+            projectiles.push({ from: "p", x: player.x + player.ax * 14, y: player.y + player.ay * 14, vx: player.ax * 320, vy: player.ay * 320, r: 7, dmg: Math.round(w.dmg * (1 + (save.wLv[w.id] || 0) * 0.18)), poise: w.poise, life: 1.8, col: "#38bdf8" });
+          } else if (w.id === "moonveil") {
+            projectiles.push({ from: "p", x: player.x + player.ax * 18, y: player.y + player.ay * 18, vx: player.ax * 380, vy: player.ay * 380, r: 12, dmg: Math.round(w.dmg * 0.65), poise: 14, life: 0.7, col: "#38bdf8" });
+          } else if (!player.heavy) audio.slash(w.id === "greatsword");
+        } else if (player.atkState === "act") {
+          player.atkState = "rec"; player.atkT = w.rec; player.heavy = false;
+        } else {
+          player.atkState = "idle";
+          if (player.buf) { const b = player.buf; player.buf = null; queue(b); }
+        }
+      }
+    }
+
+    // Swimming
+    let inStream = false;
+    if (!inAlcove) {
+      for (const s of streams) if (Math.abs(player.x - s.x) < s.w / 2 + player.r && Math.abs(player.y - s.y) < s.h / 2) inStream = true;
+    }
+    let maxS = inStream ? 300 : 210;
+    if (player.charging) maxS *= 0.42;
+    else if (player.atkState !== "idle") maxS *= w.slow;
+
+    if (player.dashT > 0) {
+      player.dashT -= dt; player.vx = player.dashX * 470; player.vy = player.dashY * 470;
+      player.ghosts.push({ x: player.x, y: player.y, life: 0.2 });
+    } else if (stick.on && Math.hypot(stick.x, stick.y) > 0.08) {
+      player.vx += (stick.x * maxS - player.vx) * Math.min(1, 9.5 * dt);
+      player.vy += (stick.y * maxS - player.vy) * Math.min(1, 9.5 * dt);
+      const l = Math.hypot(stick.x, stick.y) || 1; player.ax = stick.x / l; player.ay = stick.y / l;
+    } else {
+      player.vx *= Math.pow(0.015, dt); player.vy *= Math.pow(0.015, dt);
+    }
+    player.x += player.vx * dt;
+    player.y = Math.max(35, player.y + player.vy * dt);
+    player.ghosts = player.ghosts.filter((g) => (g.life -= dt) > 0);
+
+    // Alcove Update
+    if (inAlcove) {
+      player.x = Math.max(34, Math.min(W - 34, player.x));
+      player.y = Math.max(105, Math.min(H - 105, player.y));
+      if (vex) {
+        if (vex.flash > 0) vex.flash -= dt;
+        vex.ghosts = vex.ghosts.filter((g) => (g.life -= dt) > 0);
+        if (vex.hp <= 0) {
+          vex = null; save.vexDead = true; recordCodex("vex", true);
+          save.runes += Math.round(900 * getRuneMult()); save.shards += 3;
+          if (!save.talismans.includes("crest")) save.talismans.push("crest");
+          portal = { x: W / 2, y: H * 0.45, r: 28 };
+          audio.fanfare(); audio.setTrack("zone_2");
+          persist("💾 INVADER BANISHED · CRIMSON CREST!");
+          showBanner("INVADER BANISHED", "+900 RUNES · +3 SHARDS · CRIMSON CREST", "#f2cc73", 2800);
+        } else if (vex.stag > 0) vex.stag -= dt;
+        else {
+          vex.t -= dt;
+          const dx = player.x - vex.x, dy = player.y - vex.y, dist = Math.hypot(dx, dy) || 1;
+          if (vex.flasks > 0 && vex.hp < vex.maxHp * 0.35) {
+            vex.flasks--; vex.hp = Math.min(vex.maxHp, vex.hp + Math.round(vex.maxHp * 0.28));
+            audio.heal(); addTxt(vex.x, vex.y - 22, "CRIMSON FLASK!", "#e11d48");
+          } else if (vex.t <= 0) {
+            vex.t = 0.85;
+            if (dist < 75) { audio.slash(false); hurtPlayer(20); }
+            else {
+              vex.ghosts.push({ x: vex.x, y: vex.y, life: 0.25 });
+              vex.x += (dx / dist) * 65; vex.y += (dy / dist) * 65;
+              audio.dash();
+              if (dist < 180) projectiles.push({ from: "e", x: vex.x, y: vex.y, vx: (dx / dist) * 260, vy: (dy / dist) * 260, r: 8, dmg: 18, life: 1.8, col: "#e11d48" });
+            }
+          } else {
+            vex.x = Math.max(36, Math.min(W - 36, vex.x + (-dy / dist * vex.dir * 90 + dx / dist * 40) * dt));
+            vex.y = Math.max(110, Math.min(H - 110, vex.y + (dx / dist * vex.dir * 90 + dy / dist * 40) * dt));
+          }
+        }
+      }
+      nearPortal = !!(portal && Math.hypot(player.x - portal.x, player.y - portal.y) < 70);
+      $("pill-portal").classList.toggle("show", nearPortal);
+      ["pill-vent", "pill-talk", "pill-blood", "pill-rift"].forEach((id) => $(id).classList.remove("show"));
+      updateProjectiles(dt); updateHUD(); return;
+    }
+
+    // Main Trench
+    if (bossActive) player.y = Math.max(arenaTop + 20, Math.min(arenaBot - 20, player.y));
+    const wb = walls(player.y);
+    player.x = Math.max(wb.l + player.r + 2, Math.min(wb.r - player.r - 2, player.x));
+    for (const f of forks) {
+      if (Math.abs(f.y - player.y) > 200) continue;
+      const hw = f.w / 2 + player.r, hh = f.h / 2 + player.r;
+      if (Math.abs(player.x - f.x) < hw && Math.abs(player.y - f.y) < hh) {
+        player.x = player.x < f.x ? f.x - hw : f.x + hw;
+      }
+    }
+
+    depth = Math.max(0, player.y / DEPTH_SCALE);
+    if (depth + 450 > generatedTo) buildWorld(generatedTo + 500);
+    if (!bossActive) audio.setTrack(`zone_${getZone(depth)}`);
+    const tLook = bossActive ? 0 : Math.max(-50, Math.min(65, player.vy * 0.25));
+    lookY += (tLook - lookY) * 3.5 * dt;
+    const dCam = bossActive ? ((arenaTop + arenaBot) / 2 - H * 0.48) : Math.max(0, player.y - H * 0.44 + lookY);
+    camY += (dCam - camY) * Math.min(1, 6.5 * dt);
+
+    if (!bossActive) {
+      const n500 = Math.round(depth / 500) * 500;
+      if (n500 >= 500 && Math.abs(depth - n500) < 16) {
+        const vObj = vents.find((v) => v.depth === n500);
+        if (vObj && !vObj.lit) spawnBoss(n500);
+      }
+    }
+
+    if (bossActive && boss) {
+      if (boss.flash > 0) boss.flash -= dt;
+      if (vaelenAlly && boss.hp > 0) {
+        vaelenAlly.cd -= dt;
+        if (vaelenAlly.cd <= 0) {
+          vaelenAlly.cd = 1.9;
+          const dx = boss.x - vaelenAlly.x, dy = boss.y - vaelenAlly.y, l = Math.hypot(dx, dy) || 1;
+          projectiles.push({ from: "p", x: vaelenAlly.x, y: vaelenAlly.y, vx: (dx / l) * 260, vy: (dy / l) * 260, r: 7, dmg: 18, poise: 10, life: 2.0, col: "#fb923c" });
+          if (Math.random() < 0.35) addTxt(vaelenAlly.x, vaelenAlly.y - 20, "GOT YOUR BACK!", "#fed7aa");
+        }
+      }
+      if (boss.id === "sovereign" && !boss.choiceDone && boss.hp <= boss.maxHp * 0.5 && boss.depth === 2000) {
+        boss.choiceDone = true; state = "choice";
+        $("choice-overlay").classList.remove("hidden"); return;
+      }
+      if (boss.hp <= 0) {
+        const deadB = boss; bossActive = false; boss = null; vaelenAlly = null;
+        recordCodex(deadB.id, true);
+        if (!save.defeated.includes(deadB.id)) save.defeated.push(deadB.id);
+        save.bossesFelled++;
+        if (!save.vents.includes(deadB.depth)) { save.vents.push(deadB.depth); save.vents.sort((a, b) => a - b); }
+        const vObj = vents.find((v) => v.depth === deadB.depth); if (vObj) vObj.lit = true;
+        save.safeVent = deadB.depth;
+        save.runes += Math.round(600 * getRuneMult()); save.shards += 2;
+        if (deadB.drop && !save.weapons.includes(deadB.drop)) save.weapons.push(deadB.drop);
+        if (deadB.id === "krakoth" && !save.talismans.includes("fang")) save.talismans.push("fang");
+        audio.fanfare(); audio.setTrack(`zone_${getZone(depth)}`);
+        if (deadB.id === "sovereign" && deadB.depth === 2000) {
+          const hero = pendingEnd === "saved";
+          save.vaelen.ending = pendingEnd || "saved";
+          if (hero) save.hero = true;
+          persist("👑 THE SUNKEN SOVEREIGN FELLED!");
+          $("vic-title").textContent = hero ? "HERO OF THE TRENCH" : "SURVIVOR OF THE STILL";
+          $("vic-sub").textContent = hero ? "★ HERO TITLE EARNED · VAELEN SAVED" : "VAELEN FELL SHATTERING THE SURGE";
+          $("vic-epi").textContent = hero ? "You pulled Vaelen clear and defeated the Sovereign. He waits peacefully beside the 2,000m Vent!" : "You survived the sealed throne. Only Vaelen's warm lantern remains as a memorial.";
+          $("victory-overlay").classList.remove("hidden"); state = "victory";
+        } else {
+          persist(`💾 BOSS FELLED · ${deadB.depth}m VENT LIT`);
+          showBanner("GREAT FOE FELLED", deadB.drop ? `${WEAPONS[deadB.drop].name.toUpperCase()} OBTAINED!` : "VENT IGNITED", "#f2cc73", 2800);
+        }
+        updateHUD();
+      } else if (boss.stag > 0) boss.stag -= dt;
+      else {
+        boss.t -= dt;
+        const dx = player.x - boss.x, dy = player.y - boss.y, dist = Math.hypot(dx, dy) || 1;
+        boss.x += (dx / dist) * 42 * dt; boss.y += (dy / dist) * 28 * dt;
+        if (boss.t <= 0) {
+          boss.t = boss.p2 ? 1.35 : 1.75; audio.glint();
+          const dmg = Math.round((boss.id === "sovereign" ? 26 : 20) * (1 + save.ngPlus * 0.35));
+          for (let i = -1; i <= 1; i++) {
+            const a = Math.atan2(dy, dx) + i * 0.32;
+            projectiles.push({ from: "e", x: boss.x, y: boss.y, vx: Math.cos(a) * 210, vy: Math.sin(a) * 210, r: 9, dmg, life: 2.6, col: boss.col });
+          }
+          if (Math.hypot(player.x - boss.x, player.y - boss.y) < boss.r + player.r + 18) hurtPlayer(dmg);
+        }
+      }
+    }
+
+    enemies.forEach((e) => {
+      if (e.dead || Math.abs(e.y - player.y) > H) return;
+      if (e.flash > 0) e.flash -= dt;
+      if (e.alert > 0) e.alert -= dt;
+      if (e.hp <= 0) {
+        e.dead = true; recordCodex(e.type, true); spawnP(e.x, e.y, "#f2cc73", 10, 130);
+        drops.push({ type: "rune", x: e.x, y: e.y, amt: Math.round(e.runes * getRuneMult()), r: 10 });
+        if (e.elite || e.type === "scarab") drops.push({ type: "shard", x: e.x + 8, y: e.y, amt: e.type === "scarab" ? 2 : 1, r: 10 });
+        return;
+      }
+      const d = Math.hypot(player.x - e.x, player.y - e.y);
+      if (!e.aggro && d < 185 && !bossActive) { e.aggro = true; e.alert = 0.6; recordCodex(e.type, false); }
+      else if (e.aggro && d > 330) e.aggro = false;
+      if (e.stag > 0) { e.stag -= dt; return; }
+      const b = walls(e.y);
+      if (!e.aggro) {
+        e.x += e.vx * 0.45 * dt;
+        if (e.x > e.hx + 45 || e.x > b.r - 20) e.vx = -Math.abs(e.vx);
+        if (e.x < e.hx - 45 || e.x < b.l + 20) e.vx = Math.abs(e.vx);
+      } else if (e.type === "scarab") {
+        e.x = Math.max(b.l + 16, Math.min(b.r - 16, e.x + ((e.x - player.x) / (d || 1)) * 120 * dt));
+      } else if (e.type === "wisp") {
+        e.cd -= dt;
+        if (e.cd <= 0 && d < 240) {
+          e.cd = 2.1;
+          projectiles.push({ from: "e", x: e.x, y: e.y, vx: ((player.x - e.x) / (d || 1)) * 165, vy: ((player.y - e.y) / (d || 1)) * 165, r: 7, dmg: e.dmg, life: 2.8, col: "#f97316" });
+        }
+      } else {
+        e.x += ((player.x - e.x) / (d || 1)) * 75 * dt; e.y += ((player.y - e.y) / (d || 1)) * 75 * dt;
+      }
+      if (e.dmg > 0 && d < e.r + player.r) hurtPlayer(e.dmg);
+    });
+
+    barriers = barriers.filter((b) => { if (b.flash > 0) b.flash -= dt; return b.hp > 0; });
+    drops = drops.filter((d) => {
+      const dist = Math.hypot(player.x - d.x, player.y - d.y);
+      if (d.type === "rune" || d.type === "shard") {
+        if (dist < 130) { d.x += ((player.x - d.x) / (dist || 1)) * 280 * dt; d.y += ((player.y - d.y) / (dist || 1)) * 280 * dt; }
+        if (dist < player.r + d.r + 6) {
+          if (d.type === "rune") { save.runes += d.amt; addTxt(player.x, player.y - 16, `+${d.amt}◈`, "#f2cc73"); }
+          else { save.shards += d.amt; addTxt(player.x, player.y - 16, `+${d.amt} SHARD`, "#c084fc"); }
+          return false;
+        }
+      } else if (d.type === "pearl" && dist < 28) {
+        const h = Math.round(player.maxHp * 0.4); player.hp = Math.min(player.maxHp, player.hp + h); audio.heal(); addTxt(player.x, player.y - 16, `+${h} HP`, "#38bdf8"); return false;
+      } else if (d.type === "relic" && dist < 32) {
+        if (d.kind === "weapon" && !save.weapons.includes(d.id)) save.weapons.push(d.id);
+        if (d.kind === "talisman" && !save.talismans.includes(d.id)) save.talismans.push(d.id);
+        persist(`💾 ${d.label.toUpperCase()}!`); audio.fanfare();
+        showBanner("RELIC FOUND", d.label.toUpperCase(), "#f2cc73", 2400); return false;
+      }
+      return true;
+    });
+
+    updateProjectiles(dt);
+
+    nearVent = !bossActive ? vents.find((v) => v.lit && Math.hypot(player.x - v.x, player.y - v.y) < 74) : null;
+    $("pill-vent").classList.toggle("show", !!nearVent);
+
+    const vp = vaelenPos();
+    nearVaelen = !bossActive && Math.hypot(player.x - vp.x, player.y - vp.y) < 76;
+    $("pill-talk").textContent = vp.memorial ? "🏮 EXAMINE LANTERN" : "💬 TALK TO VAELEN";
+    $("pill-talk").classList.toggle("show", nearVaelen);
+
+    nearBlood = !!(save.bloodstain && Math.hypot(player.x - save.bloodstain.x, player.y - save.bloodstain.d * DEPTH_SCALE) < 70);
+    $("pill-blood").classList.toggle("show", nearBlood);
+
+    const ry = 1250 * DEPTH_SCALE, rx = walls(ry).r - 14;
+    if (!save.riftFound && Math.abs(player.y - ry) < 150) { save.riftFound = true; persist("🩸 FOUND: CRIMSON ALCOVE RIFT"); }
+    nearRift = !bossActive && Math.hypot(player.x - rx, player.y - ry) < 74;
+    $("pill-rift").classList.toggle("show", nearRift);
+    $("pill-portal").classList.remove("show");
+
+    nearShrine = shrines.find((s) => !s.done && Math.hypot(player.x - s.x, player.y - s.y) < 84) || null;
+    $("shrine-box").classList.toggle("show", !!nearShrine);
+    if (nearShrine) $("shrine-desc").textContent = nearShrine.kind === "fury" ? "Lose 30% HP → +40% DMG & Runes until next Vent." : "Lose 25% HP → +2 Abyssal Shards & Full FP.";
+
+    particles = particles.filter((p) => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.life -= dt) > 0; });
+    floats = floats.filter((f) => { f.y -= 36 * dt; return (f.life -= dt) > 0; });
+    updateHUD();
+  }
+
+  function updateProjectiles(dt) {
+    const ts = inAlcove ? (vex ? [vex] : []) : [...enemies.filter((e) => !e.dead), ...barriers, ...(bossActive && boss ? [boss] : [])];
+    projectiles = projectiles.filter((p) => {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) return false;
+      if (p.from === "p") {
+        for (const t of ts) if (Math.hypot(t.x - p.x, t.y - p.y) < t.r + p.r) { dmgTarget(t, p.dmg, p.poise, true); return false; }
+      } else if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r) { hurtPlayer(p.dmg); return false; }
+      return true;
+    });
+  }
+
+  // ==================== RENDER (PRE-RENDERED PIXEL SPRITES) ====================
+  function drawSpr(spr, x, y, flash, bob = 0) {
+    if (!spr) return;
+    ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height / 2 + bob));
+    if (flash > 0) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.fillRect(Math.round(x - spr.width / 2), Math.round(y - spr.height / 2 + bob), spr.width, spr.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+
+  function render() {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakeM * 2, (Math.random() - 0.5) * shakeM * 2);
+
+    if (inAlcove) {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1c060c"); g.addColorStop(1, "#070206");
+      ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.strokeStyle = "#881337"; ctx.lineWidth = 20; ctx.strokeRect(10, 88, W - 20, H - 176);
+      if (portal) {
+        ctx.strokeStyle = "#f2cc73"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(portal.x, portal.y, 26 + Math.sin(timeNow * 5) * 3, 0, 6.28); ctx.stroke();
+      }
+      if (vex) {
+        vex.ghosts.forEach((gh) => {
+          ctx.globalAlpha = gh.life * 2;
+          drawSpr(SPR.vex, gh.x, gh.y, 0);
+          ctx.globalAlpha = 1;
+        });
+        drawSpr(SPR.vex, vex.x, vex.y, vex.flash, Math.sin(timeNow * 6) * 2);
+      }
+    } else {
+      const zi = getZone(depth), z = BIOMES[zi];
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, `rgb(${z.top[0]},${z.top[1]},${z.top[2]})`);
+      g.addColorStop(1, `rgb(${z.bot[0]},${z.bot[1]},${z.bot[2]})`);
+      ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+
+      // Lightweight Parallax Background Details
+      ctx.fillStyle = zi === 0 ? "rgba(56,189,248,0.06)" : zi === 3 ? "rgba(242,204,115,0.07)" : "rgba(255,255,255,0.04)";
+      for (let i = 0; i < 6; i++) {
+        const px = ((i * 83) % W), py = ((i * 150 - camY * 0.3) % (H + 120) + H + 120) % (H + 120) - 60;
+        if (zi === 0) ctx.fillRect(px, 0, 26, H);
+        else ctx.fillRect(px, py, 14, 54);
+      }
+
+      ctx.save(); ctx.translate(0, -camY);
+
+      const sy = Math.floor((camY - 40) / 24) * 24, ey = camY + H + 40;
+      for (let wy = sy; wy < ey; wy += 24) {
+        const b = walls(wy);
+        ctx.fillStyle = z.wall;
+        ctx.fillRect(-10, wy, b.l + 10, 25); ctx.fillRect(b.r, wy, W - b.r + 10, 25);
+        ctx.fillStyle = z.edge;
+        ctx.fillRect(b.l - 4, wy, 4, 25); ctx.fillRect(b.r, wy, 4, 25);
+      }
+
+      ctx.fillStyle = "rgba(56,189,248,0.12)";
+      streams.forEach((s) => { if (s.y > camY - 180 && s.y < camY + H + 180) ctx.fillRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h); });
+
+      forks.forEach((f) => {
+        if (f.y < camY - 200 || f.y > camY + H + 200) return;
+        ctx.fillStyle = z.wall; ctx.strokeStyle = z.edge; ctx.lineWidth = 2;
+        ctx.fillRect(f.x - f.w / 2, f.y - f.h / 2, f.w, f.h); ctx.strokeRect(f.x - f.w / 2, f.y - f.h / 2, f.w, f.h);
+        ctx.fillStyle = "#38bdf8"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+        ctx.fillText("CALM", W * 0.25, f.y - f.h / 2 + 16); ctx.fillStyle = "#f43f5e"; ctx.fillText("RIFT", W * 0.75, f.y - f.h / 2 + 16);
+      });
+
+      vents.forEach((v) => {
+        if (!v.lit || v.y < camY - 60 || v.y > camY + H + 60) return;
+        ctx.fillStyle = "rgba(242,204,115,0.18)"; ctx.beginPath(); ctx.arc(v.x, v.y, 26 + Math.sin(timeNow * 4) * 3, 0, 6.28); ctx.fill();
+        drawSpr(SPR.vent, v.x, v.y, 0);
+      });
+
+      const vp = vaelenPos();
+      if (!bossActive && vp.y > camY - 60 && vp.y < camY + H + 60) {
+        ctx.fillStyle = "rgba(251,146,60,0.18)"; ctx.beginPath(); ctx.arc(vp.x, vp.y, 24, 0, 6.28); ctx.fill();
+        drawSpr(vp.memorial ? SPR.lantern : SPR.vaelen, vp.x, vp.y, 0, Math.sin(timeNow * 3) * 2);
+      }
+      if (bossActive && vaelenAlly) drawSpr(SPR.vaelen, vaelenAlly.x, vaelenAlly.y, 0, Math.sin(timeNow * 5) * 2);
+
+      const ry = 1250 * DEPTH_SCALE;
+      if (ry > camY - 60 && ry < camY + H + 60) {
+        ctx.strokeStyle = "#e11d48"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(walls(ry).r - 12, ry, 11 + Math.sin(timeNow * 6) * 2, 26, 0, 0, 6.28); ctx.stroke();
+      }
+
+      barriers.forEach((b) => drawSpr(b.special ? SPR.barrierGold : SPR.barrier, b.x, b.y, b.flash));
+      shrines.forEach((s) => { if (!s.done) drawSpr(SPR.shrine, s.x, s.y, 0); });
+      drops.forEach((d) => {
+        ctx.fillStyle = d.type === "rune" ? "#f2cc73" : d.type === "shard" ? "#c084fc" : d.type === "pearl" ? "#38bdf8" : "#fde047";
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.28); ctx.fill();
+      });
+      if (save.bloodstain) {
+        ctx.fillStyle = "#ef4444"; ctx.strokeStyle = "#f2cc73"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(save.bloodstain.x, save.bloodstain.d * DEPTH_SCALE, 11, 0, 6.28); ctx.fill(); ctx.stroke();
+      }
+
+      enemies.forEach((e) => {
+        if (e.dead || e.y < camY - 50 || e.y > camY + H + 50) return;
+        drawSpr(SPR[e.type] || SPR.scout, e.x, e.y, e.flash, Math.sin(timeNow * 5 + e.hx) * 2);
+        if (e.alert > 0) { ctx.fillStyle = "#f43f5e"; ctx.font = "bold 14px monospace"; ctx.textAlign = "center"; ctx.fillText("!", e.x, e.y - 22); }
+      });
+
+      if (bossActive && boss) {
+        ctx.strokeStyle = "rgba(242,204,115,0.75)"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, arenaTop); ctx.lineTo(W, arenaTop); ctx.moveTo(0, arenaBot); ctx.lineTo(W, arenaBot); ctx.stroke();
+        drawSpr(SPR[boss.id] || SPR.mirefin, boss.x, boss.y, boss.flash, Math.sin(timeNow * 3.5) * 3);
+      }
+    }
+
+    projectiles.forEach((p) => { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); });
+    player.ghosts.forEach((gh) => {
+      ctx.globalAlpha = gh.life * 2.2;
+      drawSpr(SPR.krill0, gh.x, gh.y, 0);
+      ctx.globalAlpha = 1;
+    });
+
+    if (state !== "dead") {
+      const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+      const wl = save.wLv[w.id] || 0;
+      if (wl >= 5) {
+        ctx.strokeStyle = "rgba(254,240,138,0.45)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(player.x, player.y, 20, 0, 6.28); ctx.stroke();
+      }
+      if (player.charging) {
+        ctx.strokeStyle = player.chargeFull ? "#fef08a" : "#f2cc73"; ctx.lineWidth = player.chargeFull ? 4 : 3;
+        ctx.beginPath(); ctx.arc(player.x, player.y, 24, -Math.PI / 2, -Math.PI / 2 + player.chargePct * 6.28); ctx.stroke();
+      }
+      if (player.invuln > 0 && Math.floor(timeNow * 20) % 2) ctx.globalAlpha = 0.45;
+      drawSpr(Math.floor(timeNow * 7) % 2 === 0 ? SPR.krill0 : SPR.krill1, player.x, player.y, 0);
+      ctx.globalAlpha = 1;
+      // Equipped weapon in hand
+      ctx.strokeStyle = w.col; ctx.lineWidth = w.id === "greatsword" ? 4 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.ax * 10, player.y + player.ay * 10);
+      ctx.lineTo(player.x + player.ax * 24, player.y + player.ay * 24);
+      ctx.stroke();
+
+      if (player.atkState === "act") {
+        ctx.strokeStyle = player.heavy ? "#fef08a" : w.col; ctx.lineWidth = player.heavy ? 8 : 4;
+        ctx.beginPath(); ctx.arc(player.x, player.y, w.range * (player.heavy ? 0.9 : 0.72), player.swingAng - 1.0, player.swingAng + 1.0); ctx.stroke();
+      }
+    }
+
+    particles.forEach((p) => { ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.sz, p.sz); });
+    ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    floats.forEach((f) => { ctx.fillStyle = f.col; ctx.fillText(f.t, f.x, f.y); });
+
+    if (!inAlcove) ctx.restore();
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (!lastT) lastT = now;
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ==================== CONTROLS ====================
+  const stick = { on: false, x: 0, y: 0, id: null, ox: 0, oy: 0 };
+  const sZone = $("stick-zone"), sBase = $("stick-base"), sKnob = $("stick-knob");
+  function startStick(cx, cy, id) {
+    if (state !== "playing") return;
+    const r = sZone.getBoundingClientRect();
+    stick.on = true; stick.id = id; stick.ox = cx - r.left; stick.oy = cy - r.top;
+    sBase.style.left = stick.ox + "px"; sBase.style.top = stick.oy + "px";
+    sBase.classList.add("on"); sKnob.style.transform = "translate(0,0)";
+  }
+  function moveStick(cx, cy) {
+    if (!stick.on) return;
+    const r = sZone.getBoundingClientRect();
+    let dx = (cx - r.left) - stick.ox, dy = (cy - r.top) - stick.oy;
+    const d = Math.hypot(dx, dy); if (d > 38) { dx = (dx / d) * 38; dy = (dy / d) * 38; }
+    sKnob.style.transform = `translate(${dx}px,${dy}px)`; stick.x = dx / 38; stick.y = dy / 38;
+  }
+  function endStick() { stick.on = false; stick.x = 0; stick.y = 0; sBase.classList.remove("on"); }
+
+  sZone.addEventListener("pointerdown", (e) => { e.preventDefault(); startStick(e.clientX, e.clientY, e.pointerId); });
+  sZone.addEventListener("pointermove", (e) => { if (stick.on && e.pointerId === stick.id) { e.preventDefault(); moveStick(e.clientX, e.clientY); } });
+  sZone.addEventListener("pointerup", endStick);
+  sZone.addEventListener("pointercancel", endStick);
+
+  let atkHeld = false;
+  const bAtk = $("btn-atk");
+  bAtk.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); atkHeld = true; bAtk.classList.add("down");
+    const w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    if (!w.melee) queue("atk");
+    else { player.chargeHold = 0; player.chargePct = 0; player.chargeFull = false; }
+  });
+  function releaseAtk() {
+    if (!atkHeld) return;
+    const full = player.chargeFull, w = WEAPONS[save.eqWeapon] || WEAPONS.shiv;
+    atkHeld = false; bAtk.classList.remove("down");
+    player.charging = false; player.chargeHold = 0; player.chargePct = 0; player.chargeFull = false;
+    if (state === "playing" && w.melee) {
+      if (full && player.atkState === "idle" && player.dashT <= 0) startAtk(true);
+      else queue("atk");
+    }
+  }
+  bAtk.addEventListener("pointerup", releaseAtk);
+  bAtk.addEventListener("pointercancel", releaseAtk);
+  $("btn-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); queue("dash"); });
+  $("btn-ash").addEventListener("pointerdown", (e) => { e.preventDefault(); queue("ash"); });
+  $("btn-flask").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (state !== "playing" || player.flasks <= 0 || player.hp >= player.maxHp) return;
+    player.flasks--;
+    player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.5));
+    audio.heal(); updateHUD();
+  });
+
+  // ==================== SAFE BUTTON INIT ====================
+  function initUI() {
+    $("btn-continue").addEventListener("click", () => launchDive("continue"));
+    $("btn-new-dive").addEventListener("click", () => {
+      if (save.hasDive || save.bestDepth > 0 || save.bossesFelled > 0) $("confirm-overlay").classList.remove("hidden");
+      else launchDive("new");
+    });
+    $("btn-confirm-yes").addEventListener("click", () => { $("confirm-overlay").classList.add("hidden"); launchDive("new"); });
+    $("btn-confirm-no").addEventListener("click", () => $("confirm-overlay").classList.add("hidden"));
+
+    $("btn-save").addEventListener("click", () => { audio.unlock(); persist(`💾 SAVED — ${Math.floor(depth)}m`); });
+    $("btn-bgm").addEventListener("click", () => { audio.unlock(); audio.bgmMuted = !audio.bgmMuted; persist(); updateHUD(); });
+    $("btn-sfx").addEventListener("click", () => { audio.unlock(); audio.sfxMuted = !audio.sfxMuted; persist(); updateHUD(); });
+    $("btn-bag").addEventListener("click", () => openBag(false));
+
+    $("btn-inv-x").addEventListener("click", () => { $("inv-overlay").classList.add("hidden"); if (invFromVent) openVent(nearVent); else state = "playing"; });
+    $("btn-inv-done").addEventListener("click", () => { $("inv-overlay").classList.add("hidden"); if (invFromVent) openVent(nearVent); else state = "playing"; });
+    $("btn-vent-x").addEventListener("click", () => { $("vent-overlay").classList.add("hidden"); state = "playing"; persist(); });
+    $("btn-v-leave").addEventListener("click", () => { $("vent-overlay").classList.add("hidden"); state = "playing"; persist(); });
+    $("btn-v-save").addEventListener("click", () => persist("💾 SAVED!"));
+    $("btn-v-bag").addEventListener("click", () => openBag(true));
+
+    document.querySelectorAll("#inv-overlay .tab").forEach((t) => t.addEventListener("click", () => { invTab = t.dataset.tab; renderBag(); }));
+    document.querySelectorAll("#vent-overlay .tab").forEach((t) => t.addEventListener("click", () => { ventTab = t.dataset.vtab; renderVent(); }));
+
+    $("pill-vent").addEventListener("click", () => { if (nearVent) openVent(nearVent); });
+    $("pill-talk").addEventListener("click", () => { if (nearVaelen) openDialogue(); });
+    $("pill-rift").addEventListener("click", () => { if (nearRift) enterAlcove(); });
+    $("pill-portal").addEventListener("click", () => {
+      inAlcove = false; vex = null; portal = null;
+      player.x = alcoveRet.x; player.y = alcoveRet.y; camY = alcoveRet.camY;
+      $("pill-portal").classList.remove("show"); audio.setTrack(`zone_${getZone(depth)}`); updateHUD();
+    });
+    $("pill-blood").addEventListener("click", () => {
+      if (!save.bloodstain) return;
+      save.runes += save.bloodstain.r; save.bloodstain = null; persist("◈ RUNES RECLAIMED!"); updateHUD();
+    });
+
+    $("btn-shrine-yes").addEventListener("click", () => {
+      if (!nearShrine) return;
+      if (nearShrine.kind === "fury") { player.hp = Math.max(1, Math.round(player.hp * 0.7)); shrineBuff = { dmg: 1.4, rune: 1.4 }; showToast("⛩️ +40% DMG & RUNES"); }
+      else { player.hp = Math.max(1, Math.round(player.hp * 0.75)); save.shards += 2; player.fp = player.maxFp; showToast("⛩️ +2 SHARDS & FULL FP"); }
+      nearShrine.done = true; $("shrine-box").classList.remove("show"); updateHUD();
+    });
+    $("btn-shrine-no").addEventListener("click", () => { if (nearShrine) nearShrine.done = true; $("shrine-box").classList.remove("show"); });
+
+    $("btn-rise").addEventListener("click", () => launchDive("rise"));
+    $("btn-d-share").addEventListener("click", shareBuild);
+    $("btn-vic-share").addEventListener("click", shareBuild);
+    $("btn-vic-go").addEventListener("click", () => { $("victory-overlay").classList.add("hidden"); state = "playing"; });
+
+    $("btn-choice-save").addEventListener("click", () => {
+      pendingEnd = "saved"; vaelenAlly = null; $("choice-overlay").classList.add("hidden");
+      if (boss) boss.p2 = true; state = "playing"; showBanner("SHIELDED VAELEN!", "ENRAGED PHASE II", "#f2cc73", 2000);
+    });
+    $("btn-choice-run").addEventListener("click", () => {
+      pendingEnd = "fallen"; vaelenAlly = null; $("choice-overlay").classList.add("hidden");
+      if (boss) { boss.p2 = true; boss.stag = 2.0; } state = "playing"; showBanner("EXIT SEALED!", "VAELEN FELL FOR YOU...", "#ef4444", 2200);
+    });
+
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && state !== "title") persist(); });
+    window.addEventListener("pagehide", () => { if (state !== "title") persist(); });
+
+    renderTitle();
+    updateHUD();
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initUI);
+  else initUI();
+})();
+</script>
+</body>
+</html>
